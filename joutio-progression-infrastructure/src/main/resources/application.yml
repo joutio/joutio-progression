@@ -1,0 +1,28 @@
+spring:
+  config:
+    import: optional:classpath:joutio-defaults.yml
+  application:
+    name: joutio-progression
+  profiles:
+    default: local
+
+  flyway:
+    locations: classpath:db/migration/progression
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+microservice:
+  swagger:
+    description: Joutio Progression - XP, Elo, badges, titles, rewards and activity
+  websocket:
+    enabled: false
+
+app:
+  activity:
+    # Fuseau servant à découper les « jours » du graphe d'activité (streak journalière)
+    zone: Europe/Paris
+
+
