@@ -1,3 +1,9 @@
+## [0.0.3](https://github.com/joutio/joutio-progression/compare/v0.0.2...v0.0.3) (2026-12-03)
+
+### Performance Improvements
+
+* **deps:** bump joutio-parent to 0.0.3 ([5332d76](https://github.com/joutio/joutio-progression/commit/5332d76706e96410c763b6375fd5cca95ecb3ceb))
+
 ## [0.0.2](https://github.com/joutio/joutio-progression/compare/v0.0.1...v0.0.2) (2026-12-03)
 
 ### Bug Fixes
