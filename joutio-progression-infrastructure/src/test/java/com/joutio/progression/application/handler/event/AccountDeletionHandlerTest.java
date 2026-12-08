@@ -63,7 +63,7 @@ class AccountDeletionHandlerTest {
                                          version)
                 VALUES ('g1', 'u1', 150, 50, 10, true, 150, 1, 1), ('g1', 'u2', 60, 0, -10, true, 10, 1, 1)""");
 
-        new AccountDeletionHandler(recording, erasure).on(new UserAccountDeletedEvent("u1", "d1", Instant.now()));
+        new AccountDeletionHandler(recording, erasure).on(new UserAccountDeletedEvent("u1", "d1", Instant.now(), null));
 
         List<String> userTables = jdbc.queryForList("""
                 SELECT table_name FROM information_schema.columns
