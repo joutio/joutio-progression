@@ -1,3 +1,13 @@
+## [0.1.0](https://github.com/joutio/joutio-progression/compare/v0.0.3...v0.1.0) (2026-12-08)
+
+### ⚠ BREAKING CHANGES
+
+* **progression:** serve the progression records and their domain events
+
+### Features
+
+* **progression:** serve the progression records and their domain events ([cc42847](https://github.com/joutio/joutio-progression/commit/cc428477abd9ced9955be6cfc64501410a0b35d8))
+
 ## [0.0.3](https://github.com/joutio/joutio-progression/compare/v0.0.2...v0.0.3) (2026-12-03)
 
 ### Performance Improvements
