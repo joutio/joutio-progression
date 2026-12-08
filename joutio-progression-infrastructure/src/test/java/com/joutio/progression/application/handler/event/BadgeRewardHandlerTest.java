@@ -23,14 +23,14 @@ class BadgeRewardHandlerTest {
 
     @Test
     void assiduityBronze_grantsTheMicahAvatar() {
-        handler.on(new BadgeEarnedEvent("u1", Badge.ASSIDUITY_BRONZE, AT, "g1"));
+        handler.on(new BadgeEarnedEvent("u1", Badge.ASSIDUITY_BRONZE, AT, "g1", null));
 
         verify(commandGateway).send(GrantRewardCommand.of("u1", RewardCode.MICAH_AVATAR, RewardSource.BADGE, AT));
     }
 
     @Test
     void otherBadges_grantNothing() {
-        handler.on(new BadgeEarnedEvent("u1", Badge.FIRST_WIN, AT, "g1"));
+        handler.on(new BadgeEarnedEvent("u1", Badge.FIRST_WIN, AT, "g1", null));
 
         verifyNoInteractions(commandGateway);
     }

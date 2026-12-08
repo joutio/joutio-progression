@@ -1,10 +1,5 @@
 package com.joutio.progression.application.handler.query;
 
-import org.axonframework.queryhandling.QueryUpdateEmitter;
-import com.joutio.progression.domain.port.out.LiveVersionPort;
-import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
-import com.joutio.progression.application.service.PlayerLiveViews;
 import com.joutio.progression.domain.model.PlayerRewards;
 import com.joutio.progression.domain.model.RewardCode;
 import com.joutio.progression.domain.model.RewardGrant;
@@ -15,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -23,20 +19,29 @@ import static org.mockito.Mockito.when;
 class RewardQueryHandlerTest {
 
     private final PlayerRewardRepositoryPort repository = mock(PlayerRewardRepositoryPort.class);
-    private final RewardQueryHandler handler = new RewardQueryHandler(new PlayerLiveViews(
-            mock(DuelProgressRepositoryPort.class), mock(BadgeProgressRepositoryPort.class),
-            repository, mock(LiveVersionPort.class), mock(QueryUpdateEmitter.class)));
+    private final RewardQueryHandler handler = new RewardQueryHandler(repository);
 
     @Test
-    void returnsPersistedRewards() {
+    void returnsTheStoredRewards() {
         RewardGrant grant = new RewardGrant(
                 RewardCode.MICAH_AVATAR, RewardSource.BADGE, Instant.parse("2026-10-23T10:00:00Z"));
-        when(repository.findRewards("user-1")).thenReturn(List.of(grant));
+        when(repository.find("user-1")).thenReturn(Optional.of(new PlayerRewards("user-1", List.of(grant), 3)));
 
-        PlayerRewards rewards = handler.handle(new RewardQuery.GetPlayerRewardsQuery("user-1"));
+        PlayerRewards rewards = handler.handle(new RewardQuery.GetRewardsQuery("user-1"));
+
+        assertThat(rewards.rewards()).containsExactly(grant);
+        assertThat(rewards.version()).isEqualTo(3);
+        assertThat(rewards.has(RewardCode.MICAH_AVATAR)).isTrue();
+    }
+
+    @Test
+    void noReward_isEmptyAtVersionMinusOne() {
+        when(repository.find("user-1")).thenReturn(Optional.empty());
+
+        PlayerRewards rewards = handler.handle(new RewardQuery.GetRewardsQuery("user-1"));
 
         assertThat(rewards.userId()).isEqualTo("user-1");
-        assertThat(rewards.rewards()).containsExactly(grant);
-        assertThat(rewards.has(RewardCode.MICAH_AVATAR)).isTrue();
+        assertThat(rewards.rewards()).isEmpty();
+        assertThat(rewards.version()).isEqualTo(-1);
     }
 }

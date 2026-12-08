@@ -20,14 +20,15 @@ import java.util.Set;
 /**
  * Les badges d'un joueur ({@code badge-progress:<userId>}) : compteurs des duels humains et des faits hors duel, badges
  * acquis. Chaque fait est compté une fois ; les badges sont évalués sur les compteurs à jour ({@link BadgeRules}), dans
- * l'ordre du catalogue. Un entraînement contre le bot n'arrive jamais ici.
+ * l'ordre du catalogue. Un entraînement contre le bot n'arrive jamais ici. Chaque événement, badge acquis compris,
+ * porte l'état entier, à la version de sa séquence.
  */
 @Aggregate
 public class BadgeProgressAggregate {
 
     @AggregateIdentifier
     private String badgeProgressId;
-    private BadgeProgress progress = BadgeProgress.initial();
+    private BadgeProgress progress;
     private final Set<String> countedSources = new HashSet<>();
 
     protected BadgeProgressAggregate() {
@@ -40,8 +41,8 @@ public class BadgeProgressAggregate {
         if (countedSources.contains(sourceKey)) {
             return;
         }
-        BadgeProgress counted = progress.afterDuel(command.topicId(), command.xp(), command.gameScore(),
-                command.won(), command.fastAnswers(), command.imageCorrectAnswers(), command.day());
+        BadgeProgress counted = current(command.userId()).afterDuel(command.topicId(), command.xp(),
+                command.gameScore(), command.won(), command.fastAnswers(), command.imageCorrectAnswers(), command.day());
         Set<Badge> earned = BadgeRules.evaluate(
                 counted.duelFacts(command.topicId(), command.gameScore(), command.won(), command.fastAnswers()),
                 counted.badges());
@@ -55,7 +56,7 @@ public class BadgeProgressAggregate {
         if (countedSources.contains(sourceKey)) {
             return;
         }
-        BadgeProgress counted = progress.afterCounter(command.metric());
+        BadgeProgress counted = current(command.userId()).afterCounter(command.metric());
         change(command.userId(), sourceKey, counted, BadgeRules.evaluateCounters(counted.counterFacts(),
                 counted.badges()), null);
     }
@@ -67,12 +68,18 @@ public class BadgeProgressAggregate {
         this.countedSources.add(event.sourceKey());
     }
 
+    private BadgeProgress current(String userId) {
+        return progress == null ? BadgeProgress.initial(userId) : progress;
+    }
+
     private void change(String userId, String sourceKey, BadgeProgress counted, Set<Badge> earned, String gameId) {
         Instant now = Instant.now();
-        AggregateLifecycle.apply(new BadgeProgressEvent.BadgeProgressChangedEvent(userId, sourceKey,
-                counted.withBadges(earned), now));
+        long version = AggregateVersion.next();
+        BadgeProgress state = counted.withBadges(earned).at(userId, version);
+        AggregateLifecycle.apply(new BadgeProgressEvent.BadgeProgressChangedEvent(userId, sourceKey, state, now));
         for (Badge badge : earned) {
-            AggregateLifecycle.apply(new BadgeProgressEvent.BadgeEarnedEvent(userId, badge, now, gameId));
+            AggregateLifecycle.apply(new BadgeProgressEvent.BadgeEarnedEvent(userId, badge, now, gameId,
+                    state.at(userId, ++version)));
         }
     }
 }

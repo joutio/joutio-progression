@@ -27,22 +27,22 @@ class UnlockProjectionTest {
 
     @Test
     void anyHumanGame_unlocksIron_evenAtZeroXp() {
-        projection.on(new TopicProgressChangedEvent("u1", "t1", "g1", 0, 0, false, false, TopicProgress.of("t1", 0, 1), AT));
+        projection.on(new TopicProgressChangedEvent("u1", "t1", "g1", 0, 0, false, false, new TopicProgress("u1", "t1", 0, 1, 0), AT));
 
         verify(unlocks).saveTitle(new TitleUnlock("u1", "t1", MasteryTier.FER, AT));
     }
 
     @Test
     void aTrainingAgainstTheBot_unlocksNothing() {
-        projection.on(new TopicProgressChangedEvent("u1", "t1", "g1", 0, 160, true, true, TopicProgress.of("t1", 0, 0), AT));
+        projection.on(new TopicProgressChangedEvent("u1", "t1", "g1", 0, 160, true, true, new TopicProgress("u1", "t1", 0, 0, 0), AT));
 
         verify(unlocks, never()).saveTitle(any());
     }
 
     @Test
     void tiersAndBadges_areDated() {
-        projection.on(new MasteryTierReachedEvent("u1", "t1", MasteryTier.BRONZE, AT));
-        projection.on(new BadgeEarnedEvent("u1", Badge.FIRST_WIN, AT, "g1"));
+        projection.on(new MasteryTierReachedEvent("u1", "t1", MasteryTier.BRONZE, AT, null));
+        projection.on(new BadgeEarnedEvent("u1", Badge.FIRST_WIN, AT, "g1", null));
 
         verify(unlocks).saveTitle(new TitleUnlock("u1", "t1", MasteryTier.BRONZE, AT));
         verify(unlocks).saveBadge(new BadgeUnlock("u1", Badge.FIRST_WIN, AT, "g1"));

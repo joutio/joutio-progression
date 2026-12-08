@@ -36,7 +36,7 @@ class DuelEndedHandlerTest {
     @Test
     void humanDuel_awardsXp_countsTheDuelWithTheOpponentRating_andTheBadges() {
         when(duels.findAll(List.of("u1", "u2"))).thenReturn(Map.of("u2",
-                new DuelProgress(240, 240, 3, 3, 0, 0, 3, 3, 120)));
+                new DuelProgress("u2", 240, 240, 3, 3, 0, 0, 3, 3, 120, 2)));
 
         handler.on(ended("u1", "u2", "u1"));
 

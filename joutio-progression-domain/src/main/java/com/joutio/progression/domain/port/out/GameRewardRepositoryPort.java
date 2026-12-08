@@ -4,17 +4,14 @@ import com.joutio.progression.domain.model.GameReward;
 import com.joutio.progression.domain.model.GameXp;
 
 import java.util.List;
+import java.util.Optional;
 
-/** Port sortant - read model des récompenses de duel ({@code game_reward}). */
+/** Port sortant - read model des récompenses de partie ({@code game_reward}). */
 public interface GameRewardRepositoryPort {
 
-    /** L'XP d'une partie pour un joueur (progression du sujet) : crée la ligne ou complète celle du duel. */
-    void saveXp(String gameId, String userId, String topicId, int xp, int gameScore, boolean botGame, int topicXp);
+    void save(GameReward reward);
 
-    /** L'Elo d'un duel humain pour un joueur : crée la ligne ou complète celle de l'XP. */
-    void saveRating(String gameId, String userId, int rating, int ratingDelta, boolean rated);
-
-    List<GameReward> findByGame(String gameId);
+    Optional<GameReward> find(String userId, String gameId);
 
     List<GameXp> findGameXp(String userId, List<String> gameIds);
 }

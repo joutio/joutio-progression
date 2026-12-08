@@ -6,19 +6,30 @@ import java.util.List;
 public interface ProgressionQuery {
 
     /**
-     * La progression publique du joueur ({@link com.joutio.progression.domain.model.ProgressionResponse}), puis sa
-     * valeur entière à chaque écriture.
+     * La progression en duel du joueur ({@link com.joutio.progression.domain.model.DuelProgress}, Elo de départ à la
+     * version -1 avant tout duel humain), puis chaque {@code DuelProgressEvent}. Lue aussi pour préparer une commande
+     * (Elo du matchmaking).
      */
-    record GetPlayerProgressionQuery(String userId) implements ProgressionQuery {
+    record GetDuelProgressQuery(String userId) implements ProgressionQuery {
     }
 
-    /** Progressions publiques en lot ({@code List<ProgressionResponse>}), une par identifiant demandé. */
+    /**
+     * Les compteurs et badges acquis du joueur ({@link com.joutio.progression.domain.model.BadgeProgress}, vides à la
+     * version -1 avant tout fait compté), puis chaque {@code BadgeProgressEvent}.
+     */
+    record GetBadgeProgressQuery(String userId) implements ProgressionQuery {
+    }
+
+    /**
+     * Progressions en duel en lot ({@code List<DuelProgress>}), une par identifiant demandé, Elo de départ pour un
+     * joueur sans duel.
+     */
     record GetProgressionsByIdsQuery(List<String> userIds) implements ProgressionQuery {
     }
 
     /**
-     * La progression d'un joueur dans un sujet ({@link com.joutio.progression.domain.model.TopicProgressResponse}), clé
-     * {@code joueur:sujet}, puis la valeur entière à chaque partie terminée dans ce sujet.
+     * La progression d'un joueur dans un sujet ({@link com.joutio.progression.domain.model.TopicProgress}, 0 XP à la
+     * version -1 pour un sujet jamais joué), clé {@code joueur:sujet}, puis chaque {@code TopicProgressEvent}.
      */
     record GetTopicProgressQuery(String key) implements ProgressionQuery {
 
@@ -46,9 +57,9 @@ public interface ProgressionQuery {
     }
 
     /**
-     * Récompense d'un duel vue par l'un de ses joueurs ({@link com.joutio.progression.domain.model.GameRewardResponse}),
-     * clé {@code lecteur:partie} ; {@code null} si ce joueur n'a pas (encore) été récompensé pour cette partie, ou n'y a
-     * pas joué. Puis la valeur entière à chaque écriture qui la change.
+     * Ce qu'une partie a rapporté à un joueur ({@link com.joutio.progression.domain.model.GameReward}), clé
+     * {@code joueur:partie} ; {@code null} tant que rien n'est compté pour ce joueur et cette partie. Puis chaque
+     * {@code GameRewardEvent}.
      */
     record GetGameRewardQuery(String key) implements ProgressionQuery {
 

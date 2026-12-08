@@ -6,10 +6,16 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
-/** Les badges d'un joueur. */
-public interface BadgeProgressEvent {
+/**
+ * Les badges d'un joueur. Chaque événement porte les compteurs et badges entiers après lui ({@code progress}, à sa
+ * version) : le client l'applique tel quel à la ressource {@code badge-progress}.
+ */
+public sealed interface BadgeProgressEvent {
 
     String userId();
+
+    /** L'état après l'événement. */
+    BadgeProgress progress();
 
     /**
      * Un fait compté : les compteurs et les badges entiers après lui. {@code sourceKey} identifie le fait
@@ -19,8 +25,11 @@ public interface BadgeProgressEvent {
             implements BadgeProgressEvent {
     }
 
-    /** Un badge acquis ; {@code gameId} est la partie qui l'a débloqué, {@code null} hors duel. */
-    record BadgeEarnedEvent(String userId, Badge badge, Instant earnedAt, @Nullable String gameId)
-            implements BadgeProgressEvent {
+    /**
+     * Un badge acquis ; {@code gameId} est la partie qui l'a débloqué, {@code null} hors duel. Suit le
+     * {@link BadgeProgressChangedEvent} du même fait, avec le même état à sa propre version.
+     */
+    record BadgeEarnedEvent(String userId, Badge badge, Instant earnedAt, @Nullable String gameId,
+                            BadgeProgress progress) implements BadgeProgressEvent {
     }
 }

@@ -35,11 +35,6 @@ public record PlayerTitle(String topicId, MasteryTier tier) {
         return tier.label() + " · " + topicName;
     }
 
-    /** Longueur maximale d'une clé de titre persistée. */
-    public static int maxKeyLength() {
-        return 128;
-    }
-
     /** Analyse une clé persistée ; vide si la clé est absente ou mal formée. */
     public static Optional<PlayerTitle> parse(String key) {
         if (key == null || key.isBlank()) {

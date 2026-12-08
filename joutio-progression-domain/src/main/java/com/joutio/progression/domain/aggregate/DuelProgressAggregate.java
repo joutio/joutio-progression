@@ -22,14 +22,14 @@ import java.util.Set;
  * La progression d'un joueur en duel contre des humains ({@code duel-progress:<userId>}) : Elo, meilleur Elo, duels
  * classés, bilan et séries. Chaque partie est comptée une fois. Plafond anti-farm : au-delà de
  * {@link EloRules#DAILY_OPPONENT_CAP} duels contre le même adversaire le même jour, le duel compte au bilan sans faire
- * évoluer l'Elo.
+ * évoluer l'Elo. Chaque événement porte la progression entière, à la version de sa séquence.
  */
 @Aggregate
 public class DuelProgressAggregate {
 
     @AggregateIdentifier
     private String duelProgressId;
-    private DuelProgress progress = DuelProgress.initial();
+    private DuelProgress progress;
     private final Set<String> recordedGameIds = new HashSet<>();
     /** Duels classés par adversaire et par jour ({@code jour|adversaire}). */
     private final Map<String, Integer> ratedByOpponentDay = new HashMap<>();
@@ -43,14 +43,16 @@ public class DuelProgressAggregate {
         if (recordedGameIds.contains(command.gameId())) {
             return;
         }
+        DuelProgress before = progress == null ? DuelProgress.initial(command.userId()) : progress;
         boolean rated = ratedByOpponentDay.getOrDefault(opponentDay(command.day().toString(), command.opponentId()), 0)
                 < EloRules.DAILY_OPPONENT_CAP;
         int rating = rated
-                ? EloRules.newRating(progress.rating(), command.opponentRating(), command.outcome().eloScore())
-                : progress.rating();
-        DuelProgress after = progress.after(command.outcome(), command.gameScore(), rating, rated);
+                ? EloRules.newRating(before.rating(), command.opponentRating(), command.outcome().eloScore())
+                : before.rating();
+        DuelProgress after = before.after(command.outcome(), command.gameScore(), rating, rated)
+                .at(command.userId(), AggregateVersion.next());
         AggregateLifecycle.apply(new DuelProgressEvent.DuelProgressChangedEvent(command.userId(), command.gameId(),
-                command.opponentId(), command.day(), after, rating - progress.rating(), rated, Instant.now()));
+                command.opponentId(), command.day(), after, rating - before.rating(), rated, Instant.now()));
     }
 
     @EventSourcingHandler

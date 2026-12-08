@@ -7,6 +7,7 @@ import com.joutio.progression.domain.command.DuelProgressCommand.RecordDuelComma
 import com.joutio.progression.domain.command.TopicProgressCommand.AwardTopicXpCommand;
 import com.joutio.progression.domain.model.DuelOutcome;
 import com.joutio.progression.domain.model.DuelProgress;
+import com.joutio.progression.domain.model.EloRules;
 import com.joutio.progression.domain.model.ProgressionRules;
 import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
 import com.joutio.progression.infrastructure.properties.AppProperties;
@@ -61,7 +62,8 @@ public class DuelEndedHandler {
         if (botGame) {
             return;
         }
-        int opponentRating = ratings.getOrDefault(opponentId, DuelProgress.initial()).rating();
+        DuelProgress opponent = ratings.get(opponentId);
+        int opponentRating = opponent == null ? EloRules.INITIAL_RATING : opponent.rating();
         commandGateway.send(RecordDuelCommand.of(playerId, event.gameId(), opponentId, opponentRating,
                 DuelOutcome.of(won, event.winnerId() == null), score, day));
         commandGateway.send(RecordDuelForBadgesCommand.of(playerId, event.gameId(), event.topicId(),

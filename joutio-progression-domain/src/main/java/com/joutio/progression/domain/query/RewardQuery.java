@@ -1,18 +1,12 @@
 package com.joutio.progression.domain.query;
 
-/** Requêtes de la projection des récompenses. */
+/** Lectures des récompenses. */
 public interface RewardQuery {
 
-    record GetPlayerRewardsQuery(String userId) implements RewardQuery {
-    }
-
     /**
-     * Surveillance des récompenses de tous les joueurs, pour les caches du BFF : aucun résultat initial (liste vide),
-     * puis un {@code PlayerRewardsUpdate} à chaque récompense accordée.
-     */
-    /**
-     * Les récompenses du joueur ({@link com.joutio.progression.domain.model.RewardsResponse}), puis leur valeur entière
-     * à chaque déblocage.
+     * Les récompenses débloquées du joueur ({@link com.joutio.progression.domain.model.PlayerRewards}, vides à la
+     * version -1 avant toute récompense), puis chaque {@code RewardProgressEvent}. Lue aussi pour préparer une
+     * commande (styles d'avatar débloqués).
      */
     record GetRewardsQuery(String userId) implements RewardQuery {
     }

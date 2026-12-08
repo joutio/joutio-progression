@@ -41,6 +41,18 @@ class BadgeProgressAggregateTest {
     }
 
     @Test
+    void earnedBadges_carryTheWholeState_atTheirOwnVersion() {
+        fixture.given(state(1, 0, 0, Map.of("t1", 10)))
+                .when(duel("g1", "t1", 160, 160, true, 2, DAY))
+                .expectEventsMatching(has(BadgeEarnedEvent.class, event -> event.badge() == Badge.PERFECT
+                        && event.progress().badges().contains(Badge.PERFECT)
+                        && "u1".equals(event.progress().userId()) && event.progress().version() >= 2));
+        fixture.given(state(1, 0, 0, Map.of("t1", 10)))
+                .when(duel("g1", "t1", 160, 160, true, 2, DAY))
+                .expectEventsMatching(has(BadgeProgressChangedEvent.class, event -> event.progress().version() == 1));
+    }
+
+    @Test
     void exploits_inOneDuel() {
         fixture.givenNoPriorActivity().when(duel("g1", "t1", 160, 160, true, 2, DAY))
                 .expectEventsMatching(earned(Badge.PERFECT, "g1"));
@@ -76,8 +88,8 @@ class BadgeProgressAggregateTest {
 
     @Test
     void threeConsecutiveDays_earnAssiduityIron() {
-        BadgeProgress twoDays = new BadgeProgress(2, 0, 0, 0, 0, 0, 0, Map.of("t1", 20), 2, 2, DAY.plusDays(1), 0, 0,
-                Set.of(Badge.MASTER_FER));
+        BadgeProgress twoDays = new BadgeProgress("u1", 2, 0, 0, 0, 0, 0, 0, Map.of("t1", 20), 2, 2, DAY.plusDays(1),
+                0, 0, Set.of(Badge.MASTER_FER), 0);
         fixture.given(new BadgeProgressChangedEvent("u1", "seed", twoDays, AT))
                 .when(duel("g3", "t1", 10, 10, false, 0, DAY.plusDays(2)))
                 .expectEventsMatching(earned(Badge.ASSIDUITY_FER, "g3"));
@@ -85,7 +97,7 @@ class BadgeProgressAggregateTest {
 
     @Test
     void counters_earnBadgesWithoutGame_onceBySource() {
-        BadgeProgress oneChallenge = BadgeProgress.initial().afterCounter(BadgeMetric.CHALLENGES_SENT);
+        BadgeProgress oneChallenge = BadgeProgress.initial("u1").afterCounter(BadgeMetric.CHALLENGES_SENT);
         fixture.given(new BadgeProgressChangedEvent("u1", "CHALLENGES_SENT:r1", oneChallenge, AT))
                 .when(RecordBadgeCounterCommand.of("u1", BadgeMetric.CHALLENGES_SENT, "r2"))
                 .expectEventsMatching(earned(Badge.CHALLENGES_FER, null));
@@ -96,15 +108,15 @@ class BadgeProgressAggregateTest {
 
     @Test
     void sameGame_isCountedOnce() {
-        fixture.given(new BadgeProgressChangedEvent("u1", "game:g1", BadgeProgress.initial(), AT))
+        fixture.given(new BadgeProgressChangedEvent("u1", "game:g1", BadgeProgress.initial("u1"), AT))
                 .when(duel("g1", "t1", 100, 100, true, 2, DAY))
                 .expectNoEvents();
     }
 
     private static BadgeProgressChangedEvent state(int humanDuels, int humanWins, int winStreak,
                                                    Map<String, Integer> xpByTopic) {
-        return new BadgeProgressChangedEvent("u1", "seed", new BadgeProgress(humanDuels, humanWins, winStreak,
-                winStreak, 0, 0, 0, xpByTopic, 1, 1, DAY.minusDays(10), 0, 0, Set.of(Badge.MASTER_FER)), AT);
+        return new BadgeProgressChangedEvent("u1", "seed", new BadgeProgress(null, humanDuels, humanWins, winStreak,
+                winStreak, 0, 0, 0, xpByTopic, 1, 1, DAY.minusDays(10), 0, 0, Set.of(Badge.MASTER_FER), 0), AT);
     }
 
     private static RecordDuelForBadgesCommand duel(String gameId, String topicId, int xp, int score, boolean won,

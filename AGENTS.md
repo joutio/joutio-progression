@@ -42,25 +42,29 @@ Règles (domaine, pures) :
 
 ## Read models et ressources
 
-| Projection (groupe) | Table | Effet |
+Ressources ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md), avenant du 2026-12-03) : le
+`@QueryHandler` renvoie le record du domaine tel qu'il est stocké (version = séquence de l'agrégat, -1 avant tout
+événement), puis la projection émet chaque événement du domaine en `EventEnvelope`.
+
+| Projection (groupe) | Table | Ressource |
 |---|---|---|
-| `TopicProgressProjection` | `topic_progress` | ressource `topic-progress` (`joueur:sujet`), version = séquence + 1 |
-| `DuelProgressProjection` | `duel_progress` | ressource `progression` réémise |
-| `BadgeProgressProjection` | `badge_progress` (état en JSON) | ressource `progression` réémise |
-| `GameRewardProjection` | `game_reward` | ressource `game-reward` (`lecteur:partie`), version `game_reward_version` |
+| `TopicProgressProjection` | `topic_progress` | `topic-progress` (`joueur:sujet`) : `TopicProgress`, puis `TopicProgressEvent` |
+| `DuelProgressProjection` | `duel_progress` | `duel-progress` : `DuelProgress` (Elo, bilan), puis `DuelProgressEvent` |
+| `BadgeProgressProjection` | `badge_progress` (état en JSON) | `badge-progress` : `BadgeProgress` (compteurs, codes acquis), puis `BadgeProgressEvent` |
+| `RewardProgressProjection` | `player_reward` | `rewards` : `PlayerRewards` (débloquées seules ; le catalogue est dans `@joutio/client`), puis `RewardProgressEvent` |
+| `GameRewardProjection` | `game_reward` | `game-reward` (`joueur:partie`) : `GameReward`, `null` tant que rien n'est compté, puis `GameRewardEvent` |
 | `UnlockProjection` (rejouable) | `title_unlock`, `badge_unlock` | titres et badges datés (date la plus ancienne) ; Fer à toute partie humaine du sujet |
-| `RewardProgressProjection` | `player_reward` | ressource `rewards` réémise |
 | `ActivityProjection` | `progression_activity*` | calendrier et série de jours joués (duels humains, sur `GameEndedEvent`) |
 
-- **`progression`** (`ProgressionResponse` : Elo, badges, bilan) et **`rewards`** mêlent plusieurs read models :
-  version = compteur `live_version`, incrémenté dans la transaction qui écrit, puis valeur entière émise par
-  `PlayerLiveViews` à la ressource.
-- **`game-reward`** : XP de la partie, bonus de victoire, Elo après la partie des deux joueurs, XP du sujet, meilleur
-  Elo, duels classés, badges débloqués par la partie ; émise à chaque joueur récompensé, jamais à un tiers.
+- **`GameRewardAggregate`** (`game-reward:<userId>:<gameId>`) : ce qu'une partie a rapporté à un joueur (XP, bonus de
+  victoire, Elo après la partie, XP du sujet, meilleur Elo, duels classés, badges débloqués par la partie). Nourri par
+  `GameRewardPolicy` (`@DisallowReplay`, sans état) sur `TopicProgressChangedEvent`, `DuelProgressChangedEvent` et
+  `BadgeEarnedEvent` d'une partie : `RecordGameXp/Duel/BadgeCommand` (chacune nomme sa source, rien n'est compté deux
+  fois) → `GameRewardChangedEvent` (récompense entière). Le client lit celle de l'adversaire pour son Elo.
 - Autres lectures : `GetTopicProgressionsQuery`, `GetGamesXpQuery`, `GetUnlocksQuery`, `GetTitlesQuery`,
-  `GetBadgeCollectionQuery`, `GetProgressionsByIdsQuery`, `ActivityQuery`, `RewardQuery`.
+  `GetBadgeCollectionQuery`, `GetProgressionsByIdsQuery` (`List<DuelProgress>`), `ActivityQuery`.
 - Suppression de compte : tables du joueur, agrégats `topic-progress:`, `duel-progress:`, `badge-progress:`,
-  `reward-progress:` effacés de l'event store.
+  `reward-progress:`, `game-reward:` effacés de l'event store.
 
 ## Contrats consommés
 
@@ -79,4 +83,3 @@ mvn -pl joutio-progression-infrastructure test
 - Les codes de badges, paliers et métriques sont des enums qui traversent le bus : les ajouter ou les renommer impose
   de déployer le BFF (consommateur) **avant** progression
   ([contrats](../../docs/backend/contrats-et-build.md#versions-et-releases)).
-- Toute écriture qui change une ressource calculée appelle son `*Changed`, sinon l'écran reste sur l'ancienne valeur.

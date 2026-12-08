@@ -26,12 +26,12 @@ class DuelProgressAggregateTest {
                 .when(RecordDuelCommand.of("u1", "g1", "u2", 200, DuelOutcome.WIN, 120, DAY))
                 .expectEventsMatching(only(DuelProgressChangedEvent.class, event -> event.rated()
                         && event.ratingDelta() == 10
-                        && event.progress().equals(new DuelProgress(210, 210, 1, 1, 0, 0, 1, 1, 120))));
+                        && event.progress().equals(new DuelProgress("u1", 210, 210, 1, 1, 0, 0, 1, 1, 120, 0))));
     }
 
     @Test
     void lossAndDraw_resetTheWinStreak_andKeepThePeak() {
-        DuelProgress before = new DuelProgress(250, 260, 5, 4, 0, 1, 3, 3, 150);
+        DuelProgress before = new DuelProgress("u1", 250, 260, 5, 4, 0, 1, 3, 3, 150, 0);
         fixture.given(changed("g0", "u3", before, true))
                 .when(RecordDuelCommand.of("u1", "g1", "u2", 250, DuelOutcome.DRAW, 80, DAY))
                 .expectEventsMatching(only(DuelProgressChangedEvent.class, event ->
@@ -41,17 +41,18 @@ class DuelProgressAggregateTest {
 
     @Test
     void thirdDuelAgainstTheSameOpponentTheSameDay_isNotRated() {
-        DuelProgress before = new DuelProgress(220, 220, 2, 2, 0, 0, 2, 2, 100);
+        DuelProgress before = new DuelProgress("u1", 220, 220, 2, 2, 0, 0, 2, 2, 100, 1);
         fixture.given(changed("g1", "u2", before, true), changed("g2", "u2", before, true))
                 .when(RecordDuelCommand.of("u1", "g3", "u2", 200, DuelOutcome.WIN, 100, DAY))
                 .expectEventsMatching(only(DuelProgressChangedEvent.class, event -> !event.rated()
                         && event.ratingDelta() == 0 && event.progress().rating() == 220
-                        && event.progress().wins() == 3 && event.progress().ratedGames() == 2));
+                        && event.progress().wins() == 3 && event.progress().ratedGames() == 2
+                        && event.progress().version() == 2));
     }
 
     @Test
     void sameGame_isCountedOnce() {
-        fixture.given(changed("g1", "u2", DuelProgress.initial(), true))
+        fixture.given(changed("g1", "u2", DuelProgress.initial("u1"), true))
                 .when(RecordDuelCommand.of("u1", "g1", "u2", 200, DuelOutcome.WIN, 100, DAY))
                 .expectNoEvents();
     }

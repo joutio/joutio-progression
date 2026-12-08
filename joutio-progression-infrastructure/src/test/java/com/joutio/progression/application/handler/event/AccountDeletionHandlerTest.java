@@ -40,7 +40,7 @@ class AccountDeletionHandlerTest {
     @BeforeAll
     static void schema() {
         dataSource = new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration/progression").load().migrate();
+        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration/progression", "classpath:db/migration/axon").load().migrate();
     }
 
     @Test
@@ -58,6 +58,10 @@ class AccountDeletionHandlerTest {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         jdbc.update("INSERT INTO badge_unlock (user_id, badge, earned_at) VALUES ('u1', 'FIRST_WIN', now())");
         jdbc.update("INSERT INTO topic_progress VALUES ('u1', 't1', 150, 1, 1), ('u2', 't1', 10, 1, 1)");
+        jdbc.update("""
+                INSERT INTO game_reward (game_id, user_id, xp, victory_bonus, elo_delta, rated, topic_xp, rated_games,
+                                         version)
+                VALUES ('g1', 'u1', 150, 50, 10, true, 150, 1, 1), ('g1', 'u2', 60, 0, -10, true, 10, 1, 1)""");
 
         new AccountDeletionHandler(recording, erasure).on(new UserAccountDeletedEvent("u1", "d1", Instant.now()));
 
@@ -68,6 +72,7 @@ class AccountDeletionHandlerTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM badge_unlock", Long.class)).isZero();
         assertThat(jdbc.queryForList("SELECT user_id FROM topic_progress", String.class)).containsExactly("u2");
         verify(erasure).eraseAggregates(List.of("duel-progress:u1", "badge-progress:u1", "reward-progress:u1",
-                "topic-progress:u1:t1"));
+                "topic-progress:u1:t1", "game-reward:u1:g1"));
+        assertThat(jdbc.queryForList("SELECT user_id FROM game_reward", String.class)).containsExactly("u2");
     }
 }

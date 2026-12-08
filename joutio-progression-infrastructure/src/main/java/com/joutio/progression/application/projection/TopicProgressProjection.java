@@ -1,19 +1,23 @@
 package com.joutio.progression.application.projection;
 
-import com.joutio.progression.domain.event.TopicProgressEvent.TopicProgressChangedEvent;
-import com.joutio.progression.domain.model.TopicProgressResponse;
+import com.joutio.microservice.core.domain.model.event.EventEnvelope;
+import com.joutio.progression.domain.event.TopicProgressEvent;
+import com.joutio.progression.domain.model.TopicProgress;
 import com.joutio.progression.domain.port.out.TopicProgressRepositoryPort;
 import com.joutio.progression.domain.query.ProgressionQuery.GetTopicProgressQuery;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.eventhandling.SequenceNumber;
+import org.axonframework.eventhandling.Timestamp;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+
 /**
- * Read model de la progression par sujet ({@code topic_progress}) : écrit tel que l'événement le porte, à la version
- * séquence + 1, puis émis entier à la ressource {@code topic-progress} au commit.
+ * Read model de la progression par sujet ({@code topic_progress}) : le record {@link TopicProgress} à la séquence de
+ * l'événement, puis l'événement émis à {@link GetTopicProgressQuery} (clé {@code joueur:sujet}).
  */
 @Component
 @ProcessingGroup("topic-progress-projection")
@@ -29,11 +33,10 @@ public class TopicProgressProjection {
 
     @EventHandler
     @Transactional
-    public void on(TopicProgressChangedEvent event, @SequenceNumber long sequence) {
-        TopicProgressResponse progress = new TopicProgressResponse(event.userId(), event.topicId(),
-                event.progress().xp(), event.progress().games(), sequence + 1);
-        topics.save(progress);
+    public void on(TopicProgressEvent event, @SequenceNumber long sequence, @Timestamp Instant at) {
+        topics.save(event.progress().at(event.userId(), event.topicId(), sequence));
         String key = GetTopicProgressQuery.key(event.userId(), event.topicId());
-        emitter.emit(GetTopicProgressQuery.class, query -> query.key().equals(key), progress);
+        emitter.emit(GetTopicProgressQuery.class, query -> query.key().equals(key),
+                EventEnvelope.of(key, sequence, at, event));
     }
 }

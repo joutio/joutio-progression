@@ -20,7 +20,7 @@ import java.util.Set;
 /**
  * La progression d'un joueur dans un sujet ({@code topic-progress:<userId>:<topicId>}) : XP, parties humaines et
  * paliers de maîtrise. Chaque partie est comptée une fois ; un entraînement contre le bot est enregistré à 0 XP, sans
- * compter comme partie humaine.
+ * compter comme partie humaine. Chaque événement porte la progression entière, à la version de sa séquence.
  */
 @Aggregate
 public class TopicProgressAggregate {
@@ -39,10 +39,10 @@ public class TopicProgressAggregate {
         if (awardedGameIds.contains(command.gameId())) {
             return;
         }
-        TopicProgress before = progress == null ? TopicProgress.of(command.topicId(), 0, 0) : progress;
+        TopicProgress before = progress == null ? TopicProgress.initial(command.userId(), command.topicId()) : progress;
         int xp = ProgressionRules.xpFor(command.gameScore(), command.won(), command.botGame());
-        TopicProgress after = TopicProgress.of(command.topicId(), before.xp() + xp,
-                before.games() + (command.botGame() ? 0 : 1));
+        long version = AggregateVersion.next();
+        TopicProgress after = before.after(xp, !command.botGame()).at(command.userId(), command.topicId(), version);
         Instant now = Instant.now();
         AggregateLifecycle.apply(new TopicProgressEvent.TopicProgressChangedEvent(command.userId(), command.topicId(),
                 command.gameId(), xp, command.gameScore(), command.won(), command.botGame(), after, now));
@@ -50,7 +50,7 @@ public class TopicProgressAggregate {
         MasteryTier[] tiers = MasteryTier.values();
         for (int ordinal = before.tier().ordinal() + 1; ordinal <= after.tier().ordinal(); ordinal++) {
             AggregateLifecycle.apply(new TopicProgressEvent.MasteryTierReachedEvent(command.userId(),
-                    command.topicId(), tiers[ordinal], now));
+                    command.topicId(), tiers[ordinal], now, after.at(command.userId(), command.topicId(), ++version)));
         }
     }
 

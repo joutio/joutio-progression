@@ -4,43 +4,35 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joutio.progression.domain.model.BadgeProgress;
 import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
-/** L'état entier de {@code BadgeProgressAggregate}, en JSON. */
+/** L'état entier de {@code BadgeProgressAggregate}, version comprise, en JSON. */
 @Component
 public class BadgeProgressRepositoryAdapter implements BadgeProgressRepositoryPort {
 
-    private final NamedParameterJdbcTemplate jdbc;
+    private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
-    public BadgeProgressRepositoryAdapter(NamedParameterJdbcTemplate jdbc, ObjectMapper json) {
+    public BadgeProgressRepositoryAdapter(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.json = json;
     }
 
     @Override
-    public void save(String userId, BadgeProgress progress) {
-        jdbc.getJdbcTemplate().update("""
+    public void save(BadgeProgress progress) {
+        jdbc.update("""
                 INSERT INTO badge_progress (user_id, progress) VALUES (?, CAST(? AS jsonb))
-                ON CONFLICT (user_id) DO UPDATE SET progress = EXCLUDED.progress""", userId, write(progress));
+                ON CONFLICT (user_id) DO UPDATE SET progress = EXCLUDED.progress""",
+                progress.userId(), write(progress));
     }
 
     @Override
-    public Map<String, BadgeProgress> findAll(List<String> userIds) {
-        Map<String, BadgeProgress> byUser = new HashMap<>();
-        if (userIds.isEmpty()) {
-            return byUser;
-        }
-        jdbc.query("SELECT user_id, progress FROM badge_progress WHERE user_id IN (:ids)", Map.of("ids", userIds),
-                row -> {
-                    byUser.put(row.getString("user_id"), read(row.getString("progress")));
-                });
-        return byUser;
+    public Optional<BadgeProgress> find(String userId) {
+        return jdbc.query("SELECT progress FROM badge_progress WHERE user_id = ?",
+                (row, _) -> read(row.getString("progress")), userId).stream().findFirst();
     }
 
     private String write(BadgeProgress progress) {

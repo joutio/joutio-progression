@@ -1,31 +1,24 @@
 package com.joutio.progression.application.handler.query;
 
-import com.joutio.progression.application.service.PlayerLiveViews;
 import com.joutio.progression.domain.model.PlayerRewards;
-import com.joutio.progression.domain.model.RewardsResponse;
+import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.query.RewardQuery;
 import org.axonframework.queryhandling.QueryHandler;
 import org.springframework.stereotype.Component;
 
-
-/** Handler Axon des récompenses persistées. */
+/** Les récompenses débloquées, telles que la projection les stocke ; leurs événements émis par la projection. */
 @Component
 public class RewardQueryHandler {
 
-    private final PlayerLiveViews liveViews;
+    private final PlayerRewardRepositoryPort rewards;
 
-    public RewardQueryHandler(PlayerLiveViews liveViews) {
-        this.liveViews = liveViews;
+    public RewardQueryHandler(PlayerRewardRepositoryPort rewards) {
+        this.rewards = rewards;
     }
 
+    /** Aucune récompense : liste vide à la version -1. */
     @QueryHandler
-    public PlayerRewards handle(RewardQuery.GetPlayerRewardsQuery query) {
-        return liveViews.rewards(query.userId());
-    }
-
-    /** Les récompenses en ressource ; leurs déblocages viennent de {@link PlayerLiveViews}. */
-    @QueryHandler
-    public RewardsResponse handle(RewardQuery.GetRewardsQuery query) {
-        return liveViews.rewardsResource(query.userId());
+    public PlayerRewards handle(RewardQuery.GetRewardsQuery query) {
+        return rewards.find(query.userId()).orElseGet(() -> PlayerRewards.empty(query.userId()));
     }
 }
