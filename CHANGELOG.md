@@ -1,3 +1,9 @@
+## [0.1.1](https://github.com/joutio/joutio-progression/compare/v0.1.0...v0.1.1) (2026-12-08)
+
+### Bug Fixes
+
+* **deps:** pin the published domain contracts ([a7aad19](https://github.com/joutio/joutio-progression/commit/a7aad19db365f1d95a8ddf7e4464d76722451c16))
+
 ## [0.1.0](https://github.com/joutio/joutio-progression/compare/v0.0.3...v0.1.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES
