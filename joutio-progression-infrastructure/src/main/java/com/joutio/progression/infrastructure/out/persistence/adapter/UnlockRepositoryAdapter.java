@@ -1,75 +1,134 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
-import com.joutio.progression.domain.model.BadgeUnlock;
-import com.joutio.progression.domain.model.PlayerUnlocks;
-import com.joutio.progression.domain.model.TitleUnlock;
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.TopicIdentifier;
 import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
-import com.joutio.progression.infrastructure.out.persistence.entity.BadgeUnlockEntity;
-import com.joutio.progression.infrastructure.out.persistence.entity.TitleUnlockEntity;
+import com.joutio.progression.domain.query.BadgeUnlock;
+import com.joutio.progression.domain.query.PlayerUnlocks;
+import com.joutio.progression.domain.query.TitleUnlock;
+import com.joutio.progression.infrastructure.out.persistence.entity.BadgeUnlockJpaEntity;
+import com.joutio.progression.infrastructure.out.persistence.entity.BadgeUnlockKey;
+import com.joutio.progression.infrastructure.out.persistence.entity.TitleUnlockJpaEntity;
+import com.joutio.progression.infrastructure.out.persistence.entity.TitleUnlockKey;
 import com.joutio.progression.infrastructure.out.persistence.repository.BadgeUnlockJpaRepository;
 import com.joutio.progression.infrastructure.out.persistence.repository.TitleUnlockJpaRepository;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
-
+import org.springframework.transaction.annotation.Transactional;
 import java.util.Comparator;
 import java.util.List;
 
+/** Déblocages datés : la date la plus ancienne est gardée. */
 @Component
+@SecondaryAdapter
 public class UnlockRepositoryAdapter implements UnlockRepositoryPort {
 
-    /** Plus récents d'abord, puis palier le plus haut, puis sujet (ordre stable). */
+    private final TitleUnlockJpaRepository titles;
+    private final BadgeUnlockJpaRepository badges;
+
+    public UnlockRepositoryAdapter(TitleUnlockJpaRepository titles, BadgeUnlockJpaRepository badges) {
+        this.titles = titles;
+        this.badges = badges;
+    }
+
+    /** Plus récents d'abord, puis palier le plus haut, puis sujet. */
     private static final Comparator<TitleUnlock> TITLE_ORDER =
             Comparator.comparing(TitleUnlock::unlockedAt).reversed()
                     .thenComparing(Comparator.comparing(TitleUnlock::tier).reversed())
-                    .thenComparing(TitleUnlock::topicId);
+                    .thenComparing(unlock -> unlock.topicId().value());
 
     private static final Comparator<BadgeUnlock> BADGE_ORDER =
             Comparator.comparing(BadgeUnlock::earnedAt).reversed()
                     .thenComparing(BadgeUnlock::badge);
 
-    private final TitleUnlockJpaRepository titleRepository;
-    private final BadgeUnlockJpaRepository badgeRepository;
-
-    public UnlockRepositoryAdapter(TitleUnlockJpaRepository titleRepository,
-                                   BadgeUnlockJpaRepository badgeRepository) {
-        this.titleRepository = titleRepository;
-        this.badgeRepository = badgeRepository;
-    }
-
     @Override
+    @Transactional
     public void saveTitle(TitleUnlock unlock) {
-        titleRepository.upsert(unlock.userId(), unlock.topicId(), unlock.tier().name(),
-                unlock.unlockedAt());
+        TitleUnlockKey key = new TitleUnlockKey(unlock.playerId().value(), unlock.topicId().value(), unlock.tier());
+        TitleUnlockJpaEntity entity = titles.findById(key).orElseGet(() -> newTitle(unlock));
+        if (unlock.unlockedAt().isBefore(entity.getUnlockedAt())) {
+            entity.setUnlockedAt(unlock.unlockedAt());
+        }
+        titles.save(entity);
     }
 
     @Override
+    @Transactional
     public void saveBadge(BadgeUnlock unlock) {
-        badgeRepository.upsert(unlock.userId(), unlock.badge().name(), unlock.earnedAt(),
-                unlock.gameId());
+        BadgeUnlockKey key = new BadgeUnlockKey(unlock.playerId().value(), unlock.badge());
+        BadgeUnlockJpaEntity entity = badges.findById(key).orElseGet(() -> newBadge(unlock));
+        if (unlock.earnedAt().isBefore(entity.getEarnedAt())) {
+            entity.setEarnedAt(unlock.earnedAt());
+        }
+        if (entity.getGameId() == null && unlock.gameId() != null) {
+            entity.setGameId(unlock.gameId().value());
+        }
+        badges.save(entity);
     }
 
     @Override
-    public PlayerUnlocks findByUserId(String userId) {
-        List<String> ids = List.of(userId);
-        return new PlayerUnlocks(userId,
-                titleRepository.findByUserIdIn(ids).stream().map(UnlockRepositoryAdapter::toDomain)
-                        .sorted(TITLE_ORDER).toList(),
-                badgeRepository.findByUserIdIn(ids).stream().map(UnlockRepositoryAdapter::toDomain)
-                        .sorted(BADGE_ORDER).toList());
+    @Transactional(readOnly = true)
+    public PlayerUnlocks findByPlayerId(PlayerIdentifier playerId) {
+        List<TitleUnlock> unlockedTitles = titles.findByPlayerId(playerId.value()).stream()
+                .map(UnlockRepositoryAdapter::toDomain)
+                .sorted(TITLE_ORDER)
+                .toList();
+        List<BadgeUnlock> earnedBadges = badges.findByPlayerId(playerId.value()).stream()
+                .map(UnlockRepositoryAdapter::toDomain)
+                .sorted(BADGE_ORDER)
+                .toList();
+        return new PlayerUnlocks(playerId, unlockedTitles, earnedBadges);
     }
 
     @Override
+    @Transactional
+    public void delete(PlayerIdentifier playerId) {
+        titles.deleteByPlayerId(playerId.value());
+        badges.deleteByPlayerId(playerId.value());
+    }
+
+    @Override
+    @Transactional
     public void deleteAll() {
-        titleRepository.deleteAllInBatch();
-        badgeRepository.deleteAllInBatch();
+        titles.deleteAllInBatch();
+        badges.deleteAllInBatch();
     }
 
-    private static TitleUnlock toDomain(TitleUnlockEntity entity) {
-        return new TitleUnlock(entity.getUserId(), entity.getTopicId(), entity.getTier(),
+    private static TitleUnlockJpaEntity newTitle(TitleUnlock unlock) {
+        TitleUnlockJpaEntity entity = new TitleUnlockJpaEntity();
+        entity.setPlayerId(unlock.playerId().value());
+        entity.setTopicId(unlock.topicId().value());
+        entity.setTier(unlock.tier());
+        entity.setUnlockedAt(unlock.unlockedAt());
+        return entity;
+    }
+
+    private static BadgeUnlockJpaEntity newBadge(BadgeUnlock unlock) {
+        BadgeUnlockJpaEntity entity = new BadgeUnlockJpaEntity();
+        entity.setPlayerId(unlock.playerId().value());
+        entity.setBadge(unlock.badge());
+        entity.setEarnedAt(unlock.earnedAt());
+        return entity;
+    }
+
+    private static TitleUnlock toDomain(TitleUnlockJpaEntity entity) {
+        return new TitleUnlock(
+                new PlayerIdentifier(entity.getPlayerId()),
+                new TopicIdentifier(entity.getTopicId()),
+                entity.getTier(),
                 entity.getUnlockedAt());
     }
 
-    private static BadgeUnlock toDomain(BadgeUnlockEntity entity) {
-        return new BadgeUnlock(entity.getUserId(), entity.getBadge(), entity.getEarnedAt(),
-                entity.getGameId());
+    private static BadgeUnlock toDomain(BadgeUnlockJpaEntity entity) {
+        GameIdentifier gameId = null;
+        if (entity.getGameId() != null) {
+            gameId = new GameIdentifier(entity.getGameId());
+        }
+        return new BadgeUnlock(
+                new PlayerIdentifier(entity.getPlayerId()),
+                entity.getBadge(),
+                entity.getEarnedAt(),
+                gameId);
     }
 }

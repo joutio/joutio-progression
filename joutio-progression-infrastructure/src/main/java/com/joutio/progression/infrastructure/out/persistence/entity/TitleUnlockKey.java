@@ -1,40 +1,18 @@
 package com.joutio.progression.infrastructure.out.persistence.entity;
 
 import com.joutio.progression.domain.model.MasteryTier;
-
+import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 import java.io.Serializable;
-import java.util.Objects;
 
-/** Clé composite de {@link TitleUnlockEntity}. */
+/** Clé composite. */
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode
 public class TitleUnlockKey implements Serializable {
 
-    private String userId;
+    private String playerId;
     private String topicId;
     private MasteryTier tier;
-
-    public TitleUnlockKey() {
-    }
-
-    public TitleUnlockKey(String userId, String topicId, MasteryTier tier) {
-        this.userId = userId;
-        this.topicId = topicId;
-        this.tier = tier;
-    }
-
-    @Override
-    public boolean equals(Object other) {
-        if (this == other) {
-            return true;
-        }
-        if (!(other instanceof TitleUnlockKey that)) {
-            return false;
-        }
-        return Objects.equals(userId, that.userId) && Objects.equals(topicId, that.topicId)
-                && tier == that.tier;
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(userId, topicId, tier);
-    }
 }

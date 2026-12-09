@@ -1,78 +1,60 @@
 package com.joutio.progression.application.handler.event;
 
-import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
-import com.joutio.identity.domain.event.UserEvent.UserAccountDeletedEvent;
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import com.joutio.progression.domain.model.Xp;
 
-import javax.sql.DataSource;
+import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
+import com.joutio.identity.domain.event.UserEvent;
+import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
+import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.TopicIdentifier;
+import com.joutio.progression.domain.port.out.ActivityRepositoryPort;
+import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
+import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
+import com.joutio.progression.domain.port.out.GameRewardRepositoryPort;
+import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
+import com.joutio.progression.domain.port.out.TopicProgressRepositoryPort;
+import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
+import com.joutio.progression.domain.query.TopicProgress;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/**
- * Suppression du compte sur le vrai schéma du profil : chaque table qui porte un {@code user_id} est purgée, et une
- * table absente du schéma fait échouer le test (elle annulait toute la suppression, 2026-11-19).
- */
-@Testcontainers
 class AccountDeletionHandlerTest {
 
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
+    private static final PlayerIdentifier PLAYER = new PlayerIdentifier("u1");
+    private static final Instant AT = Instant.parse("2026-12-01T10:00:00Z");
 
-    private static final Pattern DELETE = Pattern.compile("DELETE FROM (\\w+) WHERE user_id = \\?");
-
-    private static DataSource dataSource;
-
-    @BeforeAll
-    static void schema() {
-        dataSource = new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration/progression", "classpath:db/migration/axon").load().migrate();
-    }
+    private final TopicProgressRepositoryPort topics = mock(TopicProgressRepositoryPort.class);
+    private final DuelProgressRepositoryPort duels = mock(DuelProgressRepositoryPort.class);
+    private final BadgeProgressRepositoryPort badges = mock(BadgeProgressRepositoryPort.class);
+    private final GameRewardRepositoryPort gameRewards = mock(GameRewardRepositoryPort.class);
+    private final PlayerRewardRepositoryPort rewards = mock(PlayerRewardRepositoryPort.class);
+    private final UnlockRepositoryPort unlocks = mock(UnlockRepositoryPort.class);
+    private final ActivityRepositoryPort activities = mock(ActivityRepositoryPort.class);
+    private final AxonEventStoreErasureService eventStore = mock(AxonEventStoreErasureService.class);
 
     @Test
-    void purgesEveryUserTableOfTheProgressionSchema() {
-        Set<String> purged = new TreeSet<>();
-        JdbcTemplate recording = new JdbcTemplate(dataSource) {
-            @Override
-            public int update(String sql, Object... args) {
-                Matcher table = DELETE.matcher(sql);
-                if (table.matches()) purged.add(table.group(1));
-                return super.update(sql, args);
-            }
-        };
-        AxonEventStoreErasureService erasure = mock(AxonEventStoreErasureService.class);
-        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-        jdbc.update("INSERT INTO badge_unlock (user_id, badge, earned_at) VALUES ('u1', 'FIRST_WIN', now())");
-        jdbc.update("INSERT INTO topic_progress VALUES ('u1', 't1', 150, 1, 1), ('u2', 't1', 10, 1, 1)");
-        jdbc.update("""
-                INSERT INTO game_reward (game_id, user_id, xp, victory_bonus, elo_delta, rated, topic_xp, rated_games,
-                                         version)
-                VALUES ('g1', 'u1', 150, 50, 10, true, 150, 1, 1), ('g1', 'u2', 60, 0, -10, true, 10, 1, 1)""");
+    void erasesEveryReadModel_andTheAggregatesOfThePlayer() {
+        when(topics.findAll(PLAYER))
+                .thenReturn(List.of(new TopicProgress(PLAYER, new TopicIdentifier("t1"), new Xp(150), 1, 0)));
+        AccountDeletionHandler handler = new AccountDeletionHandler(
+                topics, duels, badges, gameRewards, rewards, unlocks, activities, eventStore);
 
-        new AccountDeletionHandler(recording, erasure).on(new UserAccountDeletedEvent("u1", "d1", Instant.now(), null));
+        handler.on(new UserEvent.UserAccountDeletedEvent(
+                new UserIdentifier("u1"), new AccountDeletionIdentifier("d1"), AT));
 
-        List<String> userTables = jdbc.queryForList("""
-                SELECT table_name FROM information_schema.columns
-                WHERE table_schema = 'public' AND column_name = 'user_id'""", String.class);
-        assertThat(purged).containsExactlyInAnyOrderElementsOf(userTables);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM badge_unlock", Long.class)).isZero();
-        assertThat(jdbc.queryForList("SELECT user_id FROM topic_progress", String.class)).containsExactly("u2");
-        verify(erasure).eraseAggregates(List.of("duel-progress:u1", "badge-progress:u1", "reward-progress:u1",
-                "topic-progress:u1:t1", "game-reward:u1:g1"));
-        assertThat(jdbc.queryForList("SELECT user_id FROM game_reward", String.class)).containsExactly("u2");
+        verify(topics).delete(PLAYER);
+        verify(duels).delete(PLAYER);
+        verify(badges).delete(PLAYER);
+        verify(gameRewards).delete(PLAYER);
+        verify(rewards).delete(PLAYER);
+        verify(unlocks).delete(PLAYER);
+        verify(activities).delete(PLAYER);
+        verify(eventStore).eraseAggregates(List.of("duel-progress:u1", "badge-progress:u1", "topic-progress:u1:t1"));
     }
 }

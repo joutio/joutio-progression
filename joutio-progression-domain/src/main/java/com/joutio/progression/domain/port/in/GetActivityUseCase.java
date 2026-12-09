@@ -1,17 +1,14 @@
 package com.joutio.progression.domain.port.in;
 
-import com.joutio.progression.domain.model.ActivityView;
-
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.query.Activity;
+import org.jmolecules.architecture.hexagonal.PrimaryPort;
 import java.time.LocalDate;
 
-/**
- * Cas d'usage — lecture de l'activité journalière d'un joueur.
- */
+/** Lecture de l'activité journalière d'un joueur. */
+@PrimaryPort
 public interface GetActivityUseCase {
 
-    /**
-     * Activité d'un joueur sur la fenêtre inclusive {@code [from, to]}. Un joueur sans partie
-     * retourne une activité neutre (série 0, aucun jour).
-     */
-    ActivityView get(String userId, LocalDate from, LocalDate to);
+    /** Activité sur la fenêtre inclusive {@code [from, to]} ; un joueur sans partie a une activité neutre. */
+    Activity get(PlayerIdentifier playerId, LocalDate from, LocalDate to);
 }

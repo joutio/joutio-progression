@@ -1,18 +1,20 @@
 package com.joutio.progression.domain.port.out;
 
-import com.joutio.progression.domain.model.PlayerRewards;
-import com.joutio.progression.domain.model.RewardCode;
-import com.joutio.progression.domain.model.RewardSource;
-
-import java.time.Instant;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.query.PlayerRewards;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import java.util.Optional;
 
-/** Port sortant - read model des récompenses ({@code player_reward}), une ligne par récompense. */
+/** Read model des récompenses tirées des badges, une ligne par récompense. */
+@SecondaryPort
 public interface PlayerRewardRepositoryPort {
 
-    /** Enregistre une récompense (idempotent) à la séquence de son événement. */
-    void grant(String userId, RewardCode code, RewardSource source, Instant unlockedAt, long version);
+    void save(PlayerRewards rewards);
 
-    /** Les récompenses du joueur, à la version de la plus récente ; vide s'il n'en a aucune. */
-    Optional<PlayerRewards> find(String userId);
+    Optional<PlayerRewards> find(PlayerIdentifier playerId);
+
+    void delete(PlayerIdentifier playerId);
+
+    /** Vide le read model (rejeu). */
+    void deleteAll();
 }

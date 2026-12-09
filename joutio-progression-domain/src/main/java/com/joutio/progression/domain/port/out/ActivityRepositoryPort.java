@@ -1,28 +1,27 @@
 package com.joutio.progression.domain.port.out;
 
-import com.joutio.progression.domain.model.ActivityDay;
-import com.joutio.progression.domain.model.PlayerActivity;
-
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.model.DayStreak;
+import com.joutio.progression.domain.query.ActivityDay;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Persistance de l'activité journalière (read-model dérivé des fins de partie).
- */
+/** Activité journalière, tirée des fins de partie. */
+@SecondaryPort
 public interface ActivityRepositoryPort {
 
-    Optional<PlayerActivity> findActivity(String userId);
+    Optional<DayStreak> findStreak(PlayerIdentifier playerId);
 
-    void saveActivity(PlayerActivity activity);
+    void saveStreak(PlayerIdentifier playerId, DayStreak streak);
 
-    /**
-     * Compte une partie pour un jour, de façon idempotente par {@code gameId}.
-     *
-     * @return {@code true} si la partie est nouvelle (compteur recalculé), {@code false} si déjà comptée.
-     */
-    boolean incrementDay(String userId, LocalDate date, String gameId);
+    /** Compte une partie pour un jour ; {@code false} si elle l'était déjà. */
+    boolean countGame(PlayerIdentifier playerId, LocalDate day, GameIdentifier gameId);
 
-    /** Points d'activité d'un joueur sur une fenêtre inclusive. */
-    List<ActivityDay> findDays(String userId, LocalDate from, LocalDate to);
+    /** Jours joués sur une fenêtre inclusive. */
+    List<ActivityDay> findDays(PlayerIdentifier playerId, LocalDate from, LocalDate to);
+
+    void delete(PlayerIdentifier playerId);
 }

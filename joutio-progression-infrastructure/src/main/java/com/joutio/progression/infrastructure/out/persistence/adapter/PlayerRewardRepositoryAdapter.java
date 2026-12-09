@@ -1,46 +1,65 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
-import com.joutio.progression.domain.model.PlayerRewards;
-import com.joutio.progression.domain.model.RewardCode;
-import com.joutio.progression.domain.model.RewardGrant;
-import com.joutio.progression.domain.model.RewardSource;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.joutio.progression.domain.query.PlayerRewards;
+import com.joutio.progression.domain.query.RewardGrant;
+import com.joutio.progression.infrastructure.out.persistence.entity.PlayerRewardJpaEntity;
+import com.joutio.progression.infrastructure.out.persistence.repository.PlayerRewardJpaRepository;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
-
-import java.sql.Timestamp;
-import java.time.Instant;
-import java.util.ArrayList;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 
-/** Une ligne par récompense, à la séquence de son événement : la version des récompenses est la plus haute. */
+/** Une ligne par récompense : la version des récompenses est la plus haute. */
 @Component
+@SecondaryAdapter
 public class PlayerRewardRepositoryAdapter implements PlayerRewardRepositoryPort {
 
-    private final JdbcTemplate jdbc;
+    private final PlayerRewardJpaRepository rewards;
 
-    public PlayerRewardRepositoryAdapter(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public PlayerRewardRepositoryAdapter(PlayerRewardJpaRepository rewards) {
+        this.rewards = rewards;
     }
 
     @Override
-    public void grant(String userId, RewardCode code, RewardSource source, Instant unlockedAt, long version) {
-        jdbc.update("""
-                INSERT INTO player_reward (user_id, reward_code, source, unlocked_at, version) VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (user_id, reward_code) DO NOTHING""",
-                userId, code.name(), source.name(), Timestamp.from(unlockedAt), version);
+    @Transactional
+    public void save(PlayerRewards playerRewards) {
+        for (RewardGrant grant : playerRewards.rewards()) {
+            PlayerRewardJpaEntity entity = new PlayerRewardJpaEntity();
+            entity.setPlayerId(playerRewards.playerId().value());
+            entity.setRewardCode(grant.code());
+            entity.setBadge(grant.badge());
+            entity.setUnlockedAt(grant.unlockedAt());
+            entity.setVersion(playerRewards.version());
+            rewards.save(entity);
+        }
     }
 
     @Override
-    public Optional<PlayerRewards> find(String userId) {
-        List<RewardGrant> grants = new ArrayList<>();
-        long[] version = {-1};
-        jdbc.query("SELECT reward_code, source, unlocked_at, version FROM player_reward WHERE user_id = ?", row -> {
-            grants.add(new RewardGrant(RewardCode.valueOf(row.getString("reward_code")),
-                    RewardSource.valueOf(row.getString("source")), row.getTimestamp("unlocked_at").toInstant()));
-            version[0] = Math.max(version[0], row.getLong("version"));
-        }, userId);
-        return grants.isEmpty() ? Optional.empty() : Optional.of(new PlayerRewards(userId, grants, version[0]));
+    @Transactional(readOnly = true)
+    public Optional<PlayerRewards> find(PlayerIdentifier playerId) {
+        List<PlayerRewardJpaEntity> rows = rewards.findByPlayerId(playerId.value());
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+        List<RewardGrant> grants = rows.stream()
+                .map(row -> new RewardGrant(row.getRewardCode(), row.getBadge(), row.getUnlockedAt()))
+                .toList();
+        long version = rows.stream().mapToLong(PlayerRewardJpaEntity::getVersion).max().orElse(-1);
+        return Optional.of(new PlayerRewards(playerId, grants, version));
+    }
+
+    @Override
+    @Transactional
+    public void delete(PlayerIdentifier playerId) {
+        rewards.deleteByPlayerId(playerId.value());
+    }
+
+    @Override
+    @Transactional
+    public void deleteAll() {
+        rewards.deleteAllInBatch();
     }
 }

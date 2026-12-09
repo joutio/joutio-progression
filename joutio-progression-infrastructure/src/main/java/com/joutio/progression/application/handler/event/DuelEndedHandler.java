@@ -1,16 +1,20 @@
 package com.joutio.progression.application.handler.event;
 
-import com.joutio.game.domain.event.GameEvent.GameEndedEvent;
+import com.joutio.game.domain.event.GameEvent;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.progression.domain.command.BadgeProgressCommand.RecordDuelForBadgesCommand;
-import com.joutio.progression.domain.command.DuelProgressCommand.RecordDuelCommand;
-import com.joutio.progression.domain.command.TopicProgressCommand.AwardTopicXpCommand;
+import com.joutio.progression.domain.command.BadgeProgressCommand;
+import com.joutio.progression.domain.command.DuelProgressCommand;
+import com.joutio.progression.domain.command.TopicProgressCommand;
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.TopicIdentifier;
+import com.joutio.progression.domain.model.AnswerCount;
 import com.joutio.progression.domain.model.DuelOutcome;
-import com.joutio.progression.domain.model.DuelProgress;
-import com.joutio.progression.domain.model.EloRules;
-import com.joutio.progression.domain.model.ProgressionRules;
+import com.joutio.progression.domain.model.DuelPerformance;
+import com.joutio.progression.domain.model.EloRating;
+import com.joutio.progression.domain.model.GameScore;
 import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
-import com.joutio.progression.infrastructure.properties.AppProperties;
+import com.joutio.progression.domain.query.DuelProgress;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
@@ -22,9 +26,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Fin d'une partie (game) : pour chaque joueur humain, l'XP du sujet ; pour un duel entre humains, en plus, le duel
- * compté (Elo) et les badges. Les Elo des deux joueurs avant le duel sont lus dans le read model local et portés par
- * les commandes. Chaque agrégat compte la partie une fois ; les commandes partent sans attente.
+ * Fin d'un duel entre humains (game) : pour chaque joueur, l'XP du sujet, le duel compté (Elo) et les badges. Un
+ * entraînement contre le bot ne fait rien progresser et n'atteint pas le domaine. L'Elo des deux joueurs avant le duel
+ * est lu dans le read model local et porté par les commandes ; chaque agrégat compte la partie une fois. Les commandes
+ * partent sans attente.
  */
 @Component
 @ProcessingGroup("duel-ended")
@@ -34,43 +39,97 @@ public class DuelEndedHandler {
     private final DuelProgressRepositoryPort duels;
     private final ZoneId zone;
 
-    public DuelEndedHandler(CommandGateway commandGateway, DuelProgressRepositoryPort duels, AppProperties properties) {
+    public DuelEndedHandler(CommandGateway commandGateway, DuelProgressRepositoryPort duels, ZoneId activityZone) {
         this.commandGateway = commandGateway;
         this.duels = duels;
-        this.zone = ZoneId.of(properties.activity().zone());
+        this.zone = activityZone;
     }
 
     @EventHandler
-    public void on(GameEndedEvent event) {
-        boolean botGame = isBot(event.player1Id()) || isBot(event.player2Id());
+    public void on(GameEvent.GameEndedEvent event) {
+        PlayerIdentifier first = new PlayerIdentifier(event.player1Id().value());
+        PlayerIdentifier second = new PlayerIdentifier(event.player2Id().value());
+        if (isBot(first) || isBot(second)) {
+            return;
+        }
+        Map<PlayerIdentifier, DuelProgress> ratings = duels.findAll(List.of(first, second));
+        Side firstSide = new Side(
+                first,
+                second,
+                event.player1FinalScore(),
+                event.player1FastAnswers(),
+                event.player1ImageCorrectAnswers());
+        Side secondSide = new Side(
+                second,
+                first,
+                event.player2FinalScore(),
+                event.player2FastAnswers(),
+                event.player2ImageCorrectAnswers());
+        record(event, firstSide, ratingOf(second, ratings));
+        record(event, secondSide, ratingOf(first, ratings));
+    }
+
+    /** Un joueur dans le duel, tel que game le termine. */
+    private record Side(PlayerIdentifier playerId,
+                        PlayerIdentifier opponentId,
+                        int score,
+                        int fastAnswers,
+                        int imageCorrectAnswers) {
+    }
+
+    private void record(GameEvent.GameEndedEvent event, Side side, EloRating opponentRating) {
+        PlayerIdentifier playerId = side.playerId();
+        GameIdentifier gameId = new GameIdentifier(event.gameId().value());
+        TopicIdentifier topicId = new TopicIdentifier(event.topicId().value());
         LocalDate day = event.endedAt().atZone(zone).toLocalDate();
-        Map<String, DuelProgress> ratings = botGame ? Map.of()
-                : duels.findAll(List.of(event.player1Id(), event.player2Id()));
-        award(event, event.player1Id(), event.player2Id(), event.player1FinalScore(), event.player1FastAnswers(),
-                event.player1ImageCorrectAnswers(), botGame, day, ratings);
-        award(event, event.player2Id(), event.player1Id(), event.player2FinalScore(), event.player2FastAnswers(),
-                event.player2ImageCorrectAnswers(), botGame, day, ratings);
+        DuelPerformance performance = new DuelPerformance(
+                new GameScore(side.score()),
+                outcomeOf(event, playerId),
+                new AnswerCount(side.fastAnswers()),
+                new AnswerCount(side.imageCorrectAnswers()));
+        commandGateway.send(TopicProgressCommand.AwardTopicXpCommand.of(
+                playerId,
+                topicId,
+                gameId,
+                performance,
+                event.endedAt()));
+        commandGateway.send(DuelProgressCommand.RecordDuelCommand.of(
+                playerId,
+                gameId,
+                side.opponentId(),
+                opponentRating,
+                performance,
+                day,
+                event.endedAt()));
+        commandGateway.send(BadgeProgressCommand.CountDuelCommand.of(
+                playerId,
+                gameId,
+                topicId,
+                performance,
+                day,
+                event.endedAt()));
     }
 
-    private void award(GameEndedEvent event, String playerId, String opponentId, int score, int fastAnswers,
-                       int imageCorrectAnswers, boolean botGame, LocalDate day, Map<String, DuelProgress> ratings) {
-        if (isBot(playerId)) {
-            return;
+    private static DuelOutcome outcomeOf(GameEvent.GameEndedEvent event, PlayerIdentifier playerId) {
+        if (event.winnerId() == null) {
+            return DuelOutcome.DRAW;
         }
-        boolean won = playerId.equals(event.winnerId());
-        commandGateway.send(AwardTopicXpCommand.of(playerId, event.topicId(), event.gameId(), score, won, botGame));
-        if (botGame) {
-            return;
+        if (playerId.value().equals(event.winnerId().value())) {
+            return DuelOutcome.WIN;
         }
-        DuelProgress opponent = ratings.get(opponentId);
-        int opponentRating = opponent == null ? EloRules.INITIAL_RATING : opponent.rating();
-        commandGateway.send(RecordDuelCommand.of(playerId, event.gameId(), opponentId, opponentRating,
-                DuelOutcome.of(won, event.winnerId() == null), score, day));
-        commandGateway.send(RecordDuelForBadgesCommand.of(playerId, event.gameId(), event.topicId(),
-                ProgressionRules.xpFor(score, won, false), score, won, fastAnswers, imageCorrectAnswers, day));
+        return DuelOutcome.LOSS;
     }
 
-    private static boolean isBot(String userId) {
-        return userId == null || JoutioConstants.SYSTEM_USER_ID.equals(userId);
+    /** L'Elo de l'adversaire avant le duel ; un joueur sans duel compté est à l'Elo de départ. */
+    private static EloRating ratingOf(PlayerIdentifier playerId, Map<PlayerIdentifier, DuelProgress> ratings) {
+        DuelProgress progress = ratings.get(playerId);
+        if (progress == null) {
+            return EloRating.initial();
+        }
+        return progress.rating();
+    }
+
+    private static boolean isBot(PlayerIdentifier playerId) {
+        return JoutioConstants.SYSTEM_USER_ID.equals(playerId.value());
     }
 }

@@ -1,53 +1,74 @@
 package com.joutio.progression.application.handler.event;
 
 import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
-import com.joutio.identity.domain.event.UserEvent.UserAccountDeletedEvent;
-import com.joutio.progression.domain.command.BadgeProgressCommand;
-import com.joutio.progression.domain.command.DuelProgressCommand;
-import com.joutio.progression.domain.command.GameRewardCommand;
-import com.joutio.progression.domain.command.RewardProgressCommand;
-import com.joutio.progression.domain.command.TopicProgressCommand;
+import com.joutio.identity.domain.event.UserEvent;
+import com.joutio.progression.domain.identifier.BadgeProgressIdentifier;
+import com.joutio.progression.domain.identifier.DuelProgressIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.TopicProgressIdentifier;
+import com.joutio.progression.domain.port.out.ActivityRepositoryPort;
+import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
+import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
+import com.joutio.progression.domain.port.out.GameRewardRepositoryPort;
+import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
+import com.joutio.progression.domain.port.out.TopicProgressRepositoryPort;
+import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Suppression du compte : read models du joueur effacés, puis ses agrégats de progression dans l'event store, ses
- * récompenses de partie ({@code game-reward:<userId>:*}) comprises. Les récompenses de partie de ses adversaires
- * restent les leurs.
- */
+/** Suppression du compte : read models du joueur effacés, puis ses agrégats de progression dans l'event store. */
 @Component
 @ProcessingGroup("account-deletion-progression")
 public class AccountDeletionHandler {
 
-    private static final List<String> USER_TABLES = List.of("topic_progress", "duel_progress", "badge_progress",
-            "game_reward", "title_unlock", "badge_unlock", "player_reward", "progression_activity_day_game",
-            "progression_activity_day", "progression_activity");
+    private final TopicProgressRepositoryPort topics;
+    private final DuelProgressRepositoryPort duels;
+    private final BadgeProgressRepositoryPort badges;
+    private final GameRewardRepositoryPort gameRewards;
+    private final PlayerRewardRepositoryPort rewards;
+    private final UnlockRepositoryPort unlocks;
+    private final ActivityRepositoryPort activities;
+    private final AxonEventStoreErasureService eventStore;
 
-    private final JdbcTemplate jdbcTemplate;
-    private final AxonEventStoreErasureService eventStoreErasureService;
-
-    public AccountDeletionHandler(JdbcTemplate jdbcTemplate, AxonEventStoreErasureService eventStoreErasureService) {
-        this.jdbcTemplate = jdbcTemplate;
-        this.eventStoreErasureService = eventStoreErasureService;
+    public AccountDeletionHandler(TopicProgressRepositoryPort topics,
+                                  DuelProgressRepositoryPort duels,
+                                  BadgeProgressRepositoryPort badges,
+                                  GameRewardRepositoryPort gameRewards,
+                                  PlayerRewardRepositoryPort rewards,
+                                  UnlockRepositoryPort unlocks,
+                                  ActivityRepositoryPort activities,
+                                  AxonEventStoreErasureService eventStore) {
+        this.topics = topics;
+        this.duels = duels;
+        this.badges = badges;
+        this.gameRewards = gameRewards;
+        this.rewards = rewards;
+        this.unlocks = unlocks;
+        this.activities = activities;
+        this.eventStore = eventStore;
     }
 
     @EventHandler
     @Transactional
-    public void on(UserAccountDeletedEvent event) {
-        String userId = event.userId();
-        List<String> aggregateIds = new ArrayList<>(List.of(DuelProgressCommand.duelProgressId(userId),
-                BadgeProgressCommand.badgeProgressId(userId), RewardProgressCommand.rewardProgressId(userId)));
-        jdbcTemplate.queryForList("SELECT topic_id FROM topic_progress WHERE user_id = ?", String.class, userId)
-                .forEach(topicId -> aggregateIds.add(TopicProgressCommand.topicProgressId(userId, topicId)));
-        jdbcTemplate.queryForList("SELECT game_id FROM game_reward WHERE user_id = ?", String.class, userId)
-                .forEach(gameId -> aggregateIds.add(GameRewardCommand.gameRewardId(userId, gameId)));
-        USER_TABLES.forEach(table -> jdbcTemplate.update("DELETE FROM " + table + " WHERE user_id = ?", userId));
-        eventStoreErasureService.eraseAggregates(aggregateIds);
+    public void on(UserEvent.UserAccountDeletedEvent event) {
+        PlayerIdentifier playerId = new PlayerIdentifier(event.userId().value());
+        List<String> aggregateIds = new ArrayList<>();
+        aggregateIds.add(DuelProgressIdentifier.of(playerId).value());
+        aggregateIds.add(BadgeProgressIdentifier.of(playerId).value());
+        topics.findAll(playerId).forEach(progress ->
+                aggregateIds.add(TopicProgressIdentifier.of(playerId, progress.topicId()).value()));
+
+        topics.delete(playerId);
+        duels.delete(playerId);
+        badges.delete(playerId);
+        gameRewards.delete(playerId);
+        rewards.delete(playerId);
+        unlocks.delete(playerId);
+        activities.delete(playerId);
+        eventStore.eraseAggregates(aggregateIds);
     }
 }

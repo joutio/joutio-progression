@@ -1,92 +1,54 @@
 package com.joutio.progression.domain.query;
 
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.TopicIdentifier;
 import java.util.List;
 
 /** Lectures de la progression. */
 public interface ProgressionQuery {
 
-    /**
-     * La progression en duel du joueur ({@link com.joutio.progression.domain.model.DuelProgress}, Elo de départ à la
-     * version -1 avant tout duel humain), puis chaque {@code DuelProgressEvent}. Lue aussi pour préparer une commande
-     * (Elo du matchmaking).
-     */
-    record GetDuelProgressQuery(String userId) implements ProgressionQuery {
+    /** La progression en duel ({@link DuelProgress}), puis chaque {@code DuelProgressEvent}. */
+    record GetDuelProgressQuery(PlayerIdentifier playerId) implements ProgressionQuery {
+    }
+
+    /** Les compteurs et badges ({@link BadgeProgress}), puis chaque {@code BadgeProgressEvent}. */
+    record GetBadgeProgressQuery(PlayerIdentifier playerId) implements ProgressionQuery {
+    }
+
+    /** Progressions en duel en lot ({@code List<DuelProgress>}), une par joueur demandé. */
+    record GetProgressionsByIdsQuery(List<PlayerIdentifier> playerIds) implements ProgressionQuery {
+    }
+
+    /** La progression dans un sujet ({@link TopicProgress}), puis chaque {@code TopicProgressEvent}. */
+    record GetTopicProgressQuery(PlayerIdentifier playerId, TopicIdentifier topicId) implements ProgressionQuery {
+    }
+
+    /** Sujets joués ({@code List<TopicProgress>}), parties décroissantes puis XP. */
+    record GetTopicProgressionsQuery(PlayerIdentifier playerId) implements ProgressionQuery {
+    }
+
+    /** XP et Elo d'une liste de parties ({@code List<GameXp>}, historique). */
+    record GetGamesXpQuery(PlayerIdentifier playerId, List<GameIdentifier> gameIds) implements ProgressionQuery {
     }
 
     /**
-     * Les compteurs et badges acquis du joueur ({@link com.joutio.progression.domain.model.BadgeProgress}, vides à la
-     * version -1 avant tout fait compté), puis chaque {@code BadgeProgressEvent}.
+     * Ce qu'un duel entre humains a rapporté à un joueur ({@link GameReward}), {@code null} tant que rien n'est compté
+     * (et pour un entraînement), puis chaque
+     * {@code GameRewardUpdatedEvent}.
      */
-    record GetBadgeProgressQuery(String userId) implements ProgressionQuery {
+    record GetGameRewardQuery(PlayerIdentifier playerId, GameIdentifier gameId) implements ProgressionQuery {
     }
 
-    /**
-     * Progressions en duel en lot ({@code List<DuelProgress>}), une par identifiant demandé, Elo de départ pour un
-     * joueur sans duel.
-     */
-    record GetProgressionsByIdsQuery(List<String> userIds) implements ProgressionQuery {
+    /** Déblocages datés ({@link PlayerUnlocks}). */
+    record GetUnlocksQuery(PlayerIdentifier playerId) implements ProgressionQuery {
     }
 
-    /**
-     * La progression d'un joueur dans un sujet ({@link com.joutio.progression.domain.model.TopicProgress}, 0 XP à la
-     * version -1 pour un sujet jamais joué), clé {@code joueur:sujet}, puis chaque {@code TopicProgressEvent}.
-     */
-    record GetTopicProgressQuery(String key) implements ProgressionQuery {
-
-        public static String key(String userId, String topicId) {
-            return userId + ":" + topicId;
-        }
-
-        public String userId() {
-            int separator = key.indexOf(':');
-            return separator < 0 ? key : key.substring(0, separator);
-        }
-
-        public String topicId() {
-            int separator = key.indexOf(':');
-            return separator < 0 ? "" : key.substring(separator + 1);
-        }
+    /** Titres débloqués ({@link PlayerTitles}). */
+    record GetTitlesQuery(PlayerIdentifier playerId) implements ProgressionQuery {
     }
 
-    /** Sujets joués ({@code List<TopicProgress>}), parties décroissantes puis XP : donut « Sujets joués » du profil. */
-    record GetTopicProgressionsQuery(String userId) implements ProgressionQuery {
-    }
-
-    /** XP et Elo attribués pour une liste de parties ({@code List<GameXp>}, historique). */
-    record GetGamesXpQuery(String userId, List<String> gameIds) implements ProgressionQuery {
-    }
-
-    /**
-     * Ce qu'une partie a rapporté à un joueur ({@link com.joutio.progression.domain.model.GameReward}), clé
-     * {@code joueur:partie} ; {@code null} tant que rien n'est compté pour ce joueur et cette partie. Puis chaque
-     * {@code GameRewardEvent}.
-     */
-    record GetGameRewardQuery(String key) implements ProgressionQuery {
-
-        public static String key(String userId, String gameId) {
-            return userId + ":" + gameId;
-        }
-
-        public String userId() {
-            int separator = key.indexOf(':');
-            return separator < 0 ? key : key.substring(0, separator);
-        }
-
-        public String gameId() {
-            int separator = key.indexOf(':');
-            return separator < 0 ? "" : key.substring(separator + 1);
-        }
-    }
-
-    /** Déblocages datés d'un joueur, titres thématiques et badges ({@code PlayerUnlocks}). */
-    record GetUnlocksQuery(String userId) implements ProgressionQuery {
-    }
-
-    /** Titres débloqués ({@link com.joutio.progression.domain.model.TitlesResponse}). */
-    record GetTitlesQuery(String userId) implements ProgressionQuery {
-    }
-
-    /** Collection de badges, catalogue complet ({@link com.joutio.progression.domain.model.BadgeCollectionResponse}). */
-    record GetBadgeCollectionQuery(String userId) implements ProgressionQuery {
+    /** Collection de badges, catalogue complet ({@link BadgeCollection}). */
+    record GetBadgeCollectionQuery(PlayerIdentifier playerId) implements ProgressionQuery {
     }
 }

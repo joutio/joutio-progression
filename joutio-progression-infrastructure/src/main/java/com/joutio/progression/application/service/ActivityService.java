@@ -1,48 +1,41 @@
 package com.joutio.progression.application.service;
 
-import com.joutio.progression.domain.model.ActivityDay;
-import com.joutio.progression.domain.model.ActivityRules;
-import com.joutio.progression.domain.model.ActivityView;
-import com.joutio.progression.domain.model.PlayerActivity;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.model.DayStreak;
 import com.joutio.progression.domain.port.in.GetActivityUseCase;
 import com.joutio.progression.domain.port.out.ActivityRepositoryPort;
-import com.joutio.progression.infrastructure.properties.AppProperties;
-import org.springframework.stereotype.Service;
-
+import com.joutio.progression.domain.query.Activity;
+import com.joutio.progression.domain.query.ActivityDay;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
-/**
- * Activité journalière d'un joueur : série courante/record et détail des jours joués.
- */
+/** Activité journalière d'un joueur : série courante et record, détail des jours joués. */
 @Service
+@Component
 public class ActivityService implements GetActivityUseCase {
 
-    private final ActivityRepositoryPort activityRepositoryPort;
-    private final ZoneId activityZone;
+    private final ActivityRepositoryPort activities;
+    private final ZoneId zone;
 
-    public ActivityService(ActivityRepositoryPort activityRepositoryPort,
-                           AppProperties properties) {
-        this.activityRepositoryPort = activityRepositoryPort;
-        this.activityZone = ZoneId.of(properties.activity().zone());
+    public ActivityService(ActivityRepositoryPort activities, ZoneId activityZone) {
+        this.activities = activities;
+        this.zone = activityZone;
     }
 
     @Override
-    public ActivityView get(String userId, LocalDate from, LocalDate to) {
-        PlayerActivity activity = activityRepositoryPort.findActivity(userId)
-                .orElseGet(() -> PlayerActivity.empty(userId));
-        List<ActivityDay> days = activityRepositoryPort.findDays(userId, from, to);
-
-        return new ActivityView(
-                userId,
-                // Le read model n'est écrit qu'à la fin d'un duel : sans nouvelle partie, une
-                // série interrompue doit tout de même apparaître à zéro.
-                ActivityRules.currentStreakAt(activity, LocalDate.now(activityZone)),
-                activity.longestStreak(),
-                activity.lastActiveDate(),
+    public Activity get(PlayerIdentifier playerId, LocalDate from, LocalDate to) {
+        DayStreak streak = activities.findStreak(playerId).orElseGet(DayStreak::none);
+        List<ActivityDay> days = activities.findDays(playerId, from, to);
+        // La série n'est écrite qu'à la fin d'un duel : interrompue, elle doit tout de même apparaître à zéro.
+        return new Activity(
+                playerId,
+                streak.currentAt(LocalDate.now(zone)),
+                streak.longestStreak(),
+                streak.lastActiveDay(),
                 days.size(),
-                days
-        );
+                days);
     }
 }

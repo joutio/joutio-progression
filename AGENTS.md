@@ -10,66 +10,70 @@ Lire : `../../AGENTS.md`, [`docs/backend/`](../../docs/backend/hexagonal.md), r�
 
 ## Agrégats
 
-Un agrégat par notion, ids préfixés, chaque événement porte l'**état entier** après le changement ; chaque agrégat
-compte un fait une seule fois (partie, abonné, défi).
+[ADR 0004](../../docs/backend/decisions/0004-modelisation-ddd.md) : trois racines, des faits, des ids typés. Chaque
+agrégat compte un fait une seule fois (`CountedOnce` : partie, suiveur, salle) ; un fait déjà compté ne produit aucun
+événement. Seuls les **duels entre humains** atteignent le domaine : un entraînement contre le bot est ignoré par le
+handler (ni XP, ni Elo, ni badge, ni `GameReward`).
 
-| Agrégat (id) | Porte | Commande → événements |
+| Racine (id) | État (invariants) | Commandes → faits |
 |---|---|---|
-| `TopicProgressAggregate` (`topic-progress:<userId>:<topicId>`) | `TopicProgress` : XP et parties humaines dans le sujet | `AwardTopicXpCommand` → `TopicProgressChangedEvent` (XP de la partie + état), `MasteryTierReachedEvent` par palier franchi au-delà du Fer |
-| `DuelProgressAggregate` (`duel-progress:<userId>`) | `DuelProgress` : Elo, meilleur Elo, duels classés, V/N/D, séries, meilleur score | `RecordDuelCommand` → `DuelProgressChangedEvent` (état, variation, classé ou non) |
-| `BadgeProgressAggregate` (`badge-progress:<userId>`) | `BadgeProgress` : compteurs des badges et badges acquis | `RecordDuelForBadgesCommand`, `RecordBadgeCounterCommand` → `BadgeProgressChangedEvent`, `BadgeEarnedEvent` par badge |
-| `RewardProgressAggregate` (`reward-progress:<userId>`) | récompenses définitives | `GrantRewardCommand` → `RewardGrantedEvent` |
+| `TopicProgressAggregate` (`topic-progress:<joueur>:<sujet>`) | `Xp` du sujet, parties comptées | `AwardTopicXpCommand` → `TopicXpAwardedEvent(gameId, xp, victoryBonus)`, puis `MasteryTierReachedEvent` par palier franchi au-delà du Fer, dans l'ordre |
+| `DuelProgressAggregate` (`duel-progress:<joueur>`) | `EloRating`, duels classés par adversaire et par jour (`DailyRatedDuels`), parties comptées | `RecordDuelCommand` → `DuelRecordedEvent(gameId, opponentId, outcome, score, ratingBefore, ratingChange, rated, day)` |
+| `BadgeProgressAggregate` (`badge-progress:<joueur>`) | `BadgeCounters`, `EarnedBadges`, parties, suiveurs et salles comptés | `CountDuelCommand` → `DuelCountedEvent` ; `CountFollowerCommand` → `FollowerCountedEvent` ; `CountChallengeCommand` → `ChallengeCountedEvent` ; puis `BadgeEarnedEvent` par badge acquis (`gameId` nul hors duel) |
 
-Règles (domaine, pures) :
-- XP : `ProgressionRules.xpFor` (score + 50 si victoire), **0 pour un entraînement bot**, qui ne compte pas non plus
-  comme partie humaine ni pour les badges.
-- Elo : `EloRules` (départ 200, K fixe 20). Plafond anti-farm : au-delà de 2 duels classés contre le même adversaire le
-  même jour local, le duel compte au bilan sans faire évoluer l'Elo.
-- Badges : `BadgeRules`, générique par métrique (ajouter un palier au catalogue `Badge` l'active), `COLLECTION` en
-  cascade, Maîtrise Fer dès la première partie humaine d'un sujet.
+**Value objects** (`domain/model`), validés à leur construction (`ProgressionProblems`, sans id d'agrégat) :
+- `Xp`, `GameScore` (`PERFECT` = 160), `AnswerCount`, `EloRating` : jamais négatifs ; `EloChange` (signée) ;
+- `DuelPerformance(score, outcome, fastAnswers, imageCorrectAnswers)` : ce qu'un joueur a fait dans un duel, portée par
+  les trois commandes ; son `xp()` vaut le score, plus `ProgressionRules.WIN_BONUS` (50) pour une victoire ;
+- `DuelOutcome` (`WIN|DRAW|LOSS`), `WinStreak`, `DayStreak`, `TopicXpTally`, `DailyRatedDuels`, `CountedOnce` ;
+- `BadgeCounters` (`value(BadgeMetric)`), `EarnedBadges`.
+
+Règles :
+- Elo : `EloRating.changeAgainst` (départ 200, K fixe 20, jamais sous 0). Plafond anti-farm (`EloRules`) : au-delà de
+  2 duels classés contre le même adversaire le même jour local, le duel compte au bilan sans faire évoluer l'Elo.
+- Badges : `BadgeRules.newlyEarned`, générique par métrique (ajouter un palier au catalogue `Badge` l'active) ;
+  exploits tirés du duel ; Maîtrise Fer dès le premier duel ; `COLLECTION` en cascade.
 - Récompenses : `RewardRules` (`ASSIDUITY_BRONZE` → `MICAH_AVATAR`).
 
 ## Flux
 
-- `DuelEndedHandler` sur `GameEndedEvent` (game) : pour chaque joueur humain `AwardTopicXpCommand` ; pour un duel entre
-  humains, en plus, `RecordDuelCommand` (Elo de l'adversaire avant le duel lu dans `duel_progress`, jour local
-  `app.activity.zone`) et `RecordDuelForBadgesCommand`. Sans attente.
-- `FollowBadgeHandler` sur `PlayerFollowedEvent` (player, badge Social, une fois par suiveur) ;
-  `ChallengeBadgeHandler` sur `RoomCompletedEvent` d'origine `CHALLENGE`/`REMATCH` (matchmaking, badge Défis, une fois
-  par salle) → `RecordBadgeCounterCommand`.
-- `BadgeRewardHandler` (`reward-grant`) : un badge qui débloque une récompense l'accorde.
-- Plus aucune saga : tous les handlers sont sans état.
+- `DuelEndedHandler` sur `GameEndedEvent` (game), duel entre humains seulement : pour chaque joueur
+  `AwardTopicXpCommand`, `RecordDuelCommand` (Elo de l'adversaire avant le duel lu dans `duel_progress`, jour local
+  `app.activity.zone`) et `CountDuelCommand`. Sans attente.
+- `FollowBadgeHandler` sur `PlayerFollowedEvent` (player) → `CountFollowerCommand` ; `ChallengeBadgeHandler` sur
+  `RoomCompletedEvent` d'origine `CHALLENGE`/`REMATCH` (matchmaking) → `CountChallengeCommand` pour l'initiateur.
+- Aucune saga, aucune politique : tous les handlers sont sans état.
 
 ## Read models et ressources
 
-Ressources ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md), avenant du 2026-12-03) : le
-`@QueryHandler` renvoie le record du domaine tel qu'il est stocké (version = séquence de l'agrégat, -1 avant tout
-événement), puis la projection émet chaque événement du domaine en `EventEnvelope`.
+Le `@QueryHandler` renvoie le record `@QueryModel` tel qu'il est stocké, puis la projection émet chaque fait en
+`EventEnvelope` (version = séquence de l'agrégat, -1 avant tout fait) ; une projection sans agrégat émet un événement de
+lecture à la version de sa ligne.
 
 | Projection (groupe) | Table | Ressource |
 |---|---|---|
-| `TopicProgressProjection` | `topic_progress` | `topic-progress` (`joueur:sujet`) : `TopicProgress`, puis `TopicProgressEvent` |
-| `DuelProgressProjection` | `duel_progress` | `duel-progress` : `DuelProgress` (Elo, bilan), puis `DuelProgressEvent` |
-| `BadgeProgressProjection` | `badge_progress` (état en JSON) | `badge-progress` : `BadgeProgress` (compteurs, codes acquis), puis `BadgeProgressEvent` |
-| `RewardProgressProjection` | `player_reward` | `rewards` : `PlayerRewards` (débloquées seules ; le catalogue est dans `@joutio/client`), puis `RewardProgressEvent` |
-| `GameRewardProjection` | `game_reward` | `game-reward` (`joueur:partie`) : `GameReward`, `null` tant que rien n'est compté, puis `GameRewardEvent` |
-| `UnlockProjection` (rejouable) | `title_unlock`, `badge_unlock` | titres et badges datés (date la plus ancienne) ; Fer à toute partie humaine du sujet |
+| `TopicProgressProjection` | `topic_progress` | `topic-progress` (`joueur:sujet`) : `TopicProgress` (XP cumulée, duels), puis `TopicProgressEvent` |
+| `DuelProgressProjection` | `duel_progress` | `duel-progress` : `DuelProgress` (Elo, meilleur Elo, duels classés, bilan, `winStreak`, meilleur score), puis `DuelProgressEvent` |
+| `BadgeProgressProjection` | `badge_progress` (JSON, `BadgeProgressJson`) | `badge-progress` : `BadgeProgress` (compteurs, badges acquis), puis `BadgeProgressEvent` |
+| `GameRewardProjection` (rejouable) | `game_reward` | `game-reward` (`joueur:partie`) : `GameReward` (XP, bonus, Elo après, variation, classé, badges), `null` tant que rien n'est compté, puis `GameRewardUpdatedEvent` |
+| `PlayerRewardsProjection` (rejouable) | `player_reward` | `rewards` : `PlayerRewards` (tirées de `BadgeEarnedEvent` ; le catalogue est dans `@joutio/client`), puis `PlayerRewardsUpdatedEvent` |
+| `UnlockProjection` (rejouable) | `title_unlock`, `badge_unlock` | titres et badges datés (date la plus ancienne) ; Fer à tout duel du sujet |
 | `ActivityProjection` | `progression_activity*` | calendrier et série de jours joués (duels humains, sur `GameEndedEvent`) |
 
-- **`GameRewardAggregate`** (`game-reward:<userId>:<gameId>`) : ce qu'une partie a rapporté à un joueur (XP, bonus de
-  victoire, Elo après la partie, XP du sujet, meilleur Elo, duels classés, badges débloqués par la partie). Nourri par
-  `GameRewardPolicy` (`@DisallowReplay`, sans état) sur `TopicProgressChangedEvent`, `DuelProgressChangedEvent` et
-  `BadgeEarnedEvent` d'une partie : `RecordGameXp/Duel/BadgeCommand` (chacune nomme sa source, rien n'est compté deux
-  fois) → `GameRewardChangedEvent` (récompense entière). Le client lit celle de l'adversaire pour son Elo.
+- Le client compose l'écran de fin de duel : `game-reward` (le sien et celui de l'adversaire, pour son Elo),
+  `topic-progress` (palier), `duel-progress` (meilleur Elo).
 - Autres lectures : `GetTopicProgressionsQuery`, `GetGamesXpQuery`, `GetUnlocksQuery`, `GetTitlesQuery`,
   `GetBadgeCollectionQuery`, `GetProgressionsByIdsQuery` (`List<DuelProgress>`), `ActivityQuery`.
-- Suppression de compte : tables du joueur, agrégats `topic-progress:`, `duel-progress:`, `badge-progress:`,
-  `reward-progress:`, `game-reward:` effacés de l'event store.
+- Persistance : requêtes dérivées seulement (`DerivedQueriesTest`), schéma validé sur Postgres
+  (`ProgressionPersistenceTest`). Migration `V3` : read models vidés (l'event store repart de zéro).
+- Suppression de compte : tables du joueur, agrégats `topic-progress:`, `duel-progress:`, `badge-progress:` effacés
+  de l'event store.
 
 ## Contrats consommés
 
 `joutio-identity-domain`, `joutio-game-domain`, `joutio-player-domain` (suivis), `joutio-matchmaking-domain` (défis).
-Aucune requête sortante à l'exécution.
+Aucune requête sortante à l'exécution. Consommateurs : le BFF (ressources, `AchievementPublisher`) et leaderboard
+(`TopicXpAwardedEvent` : l'XP gagnée, la somme est à lui).
 
 ## Commandes
 
@@ -83,3 +87,5 @@ mvn -pl joutio-progression-infrastructure test
 - Les codes de badges, paliers et métriques sont des enums qui traversent le bus : les ajouter ou les renommer impose
   de déployer le BFF (consommateur) **avant** progression
   ([contrats](../../docs/backend/contrats-et-build.md#versions-et-releases)).
+- Un value object à une valeur voyage comme sa valeur (`jmolecules-jackson`) : `Xp`, `EloRating`, `EarnedBadges`…
+  sont des nombres ou des listes en JSON. Aucune méthode `get*`/`is*` sans argument sur un value object.

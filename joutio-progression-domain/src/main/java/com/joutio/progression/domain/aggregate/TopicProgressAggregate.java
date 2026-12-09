@@ -2,9 +2,12 @@ package com.joutio.progression.domain.aggregate;
 
 import com.joutio.progression.domain.command.TopicProgressCommand;
 import com.joutio.progression.domain.event.TopicProgressEvent;
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.TopicProgressIdentifier;
+import com.joutio.progression.domain.model.CountedOnce;
+import com.joutio.progression.domain.model.DuelPerformance;
 import com.joutio.progression.domain.model.MasteryTier;
-import com.joutio.progression.domain.model.ProgressionRules;
-import com.joutio.progression.domain.model.TopicProgress;
+import com.joutio.progression.domain.model.Xp;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
 import org.axonframework.modelling.command.AggregateCreationPolicy;
@@ -12,52 +15,59 @@ import org.axonframework.modelling.command.AggregateIdentifier;
 import org.axonframework.modelling.command.AggregateLifecycle;
 import org.axonframework.modelling.command.CreationPolicy;
 import org.axonframework.spring.stereotype.Aggregate;
-
-import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
+import org.jmolecules.ddd.types.AggregateRoot;
 
 /**
- * La progression d'un joueur dans un sujet ({@code topic-progress:<userId>:<topicId>}) : XP, parties humaines et
- * paliers de maîtrise. Chaque partie est comptée une fois ; un entraînement contre le bot est enregistré à 0 XP, sans
- * compter comme partie humaine. Chaque événement porte la progression entière, à la version de sa séquence.
+ * La progression d'un joueur dans un sujet : chaque duel entre humains y compte une fois, et chaque palier de maîtrise
+ * franchi au-delà du Fer est annoncé. Le Fer s'obtient au premier duel (projection des déblocages), jamais ici.
  */
 @Aggregate
-public class TopicProgressAggregate {
+public class TopicProgressAggregate implements AggregateRoot<TopicProgressAggregate, TopicProgressIdentifier> {
 
     @AggregateIdentifier
-    private String topicProgressId;
-    private TopicProgress progress;
-    private final Set<String> awardedGameIds = new HashSet<>();
+    private TopicProgressIdentifier topicProgressId;
+    private Xp xp = Xp.none();
+    private CountedOnce<GameIdentifier> awardedGames = CountedOnce.none();
 
     protected TopicProgressAggregate() {
+    }
+
+    @Override
+    public TopicProgressIdentifier getId() {
+        return topicProgressId;
     }
 
     @CommandHandler
     @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
     public void handle(TopicProgressCommand.AwardTopicXpCommand command) {
-        if (awardedGameIds.contains(command.gameId())) {
+        if (awardedGames.contains(command.gameId())) {
             return;
         }
-        TopicProgress before = progress == null ? TopicProgress.initial(command.userId(), command.topicId()) : progress;
-        int xp = ProgressionRules.xpFor(command.gameScore(), command.won(), command.botGame());
-        long version = AggregateVersion.next();
-        TopicProgress after = before.after(xp, !command.botGame()).at(command.userId(), command.topicId(), version);
-        Instant now = Instant.now();
-        AggregateLifecycle.apply(new TopicProgressEvent.TopicProgressChangedEvent(command.userId(), command.topicId(),
-                command.gameId(), xp, command.gameScore(), command.won(), command.botGame(), after, now));
-        // Le Fer s'obtient à la première partie humaine (read model des déblocages), jamais ici.
+        DuelPerformance performance = command.performance();
+        Xp gameXp = performance.xp();
+        MasteryTier tierBefore = MasteryTier.tierFor(xp);
+        MasteryTier tierAfter = MasteryTier.tierFor(xp.plus(gameXp));
+        AggregateLifecycle.apply(new TopicProgressEvent.TopicXpAwardedEvent(
+                command.playerId(),
+                command.topicId(),
+                command.gameId(),
+                gameXp,
+                performance.victoryBonus(),
+                command.endedAt()));
         MasteryTier[] tiers = MasteryTier.values();
-        for (int ordinal = before.tier().ordinal() + 1; ordinal <= after.tier().ordinal(); ordinal++) {
-            AggregateLifecycle.apply(new TopicProgressEvent.MasteryTierReachedEvent(command.userId(),
-                    command.topicId(), tiers[ordinal], now, after.at(command.userId(), command.topicId(), ++version)));
+        for (int ordinal = tierBefore.ordinal() + 1; ordinal <= tierAfter.ordinal(); ordinal++) {
+            AggregateLifecycle.apply(new TopicProgressEvent.MasteryTierReachedEvent(
+                    command.playerId(),
+                    command.topicId(),
+                    tiers[ordinal],
+                    command.endedAt()));
         }
     }
 
     @EventSourcingHandler
-    void on(TopicProgressEvent.TopicProgressChangedEvent event) {
-        this.topicProgressId = TopicProgressCommand.topicProgressId(event.userId(), event.topicId());
-        this.progress = event.progress();
-        this.awardedGameIds.add(event.gameId());
+    void on(TopicProgressEvent.TopicXpAwardedEvent event) {
+        this.topicProgressId = TopicProgressIdentifier.of(event.playerId(), event.topicId());
+        this.xp = xp.plus(event.xp());
+        this.awardedGames = awardedGames.with(event.gameId());
     }
 }

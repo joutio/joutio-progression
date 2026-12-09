@@ -1,5 +1,8 @@
 package com.joutio.progression.domain.model;
 
+import com.joutio.progression.domain.identifier.TopicIdentifier;
+import org.jmolecules.ddd.types.ValueObject;
+
 import java.util.Optional;
 
 /**
@@ -14,13 +17,13 @@ import java.util.Optional;
  * l'appelant, qui prépare la commande (cf. `docs/backend/axon.md`). Une clé s'analyse par
  * {@link #parse(String)}, seule source d'un titre valide.</p>
  */
-public record PlayerTitle(String topicId, MasteryTier tier) {
+public record PlayerTitle(TopicIdentifier topicId, MasteryTier tier) implements ValueObject {
 
     private static final String SEPARATOR = ":";
 
     /** Clé persistée du titre ({@code topicId:TIER}). */
     public String key() {
-        return topicId + SEPARATOR + tier.name();
+        return topicId.value() + SEPARATOR + tier.name();
     }
 
     /**
@@ -52,6 +55,6 @@ public record PlayerTitle(String topicId, MasteryTier tier) {
         }
 
         return MasteryTier.fromKey(key.substring(separator + 1))
-                .map(tier -> new PlayerTitle(topicId, tier));
+                .map(tier -> new PlayerTitle(new TopicIdentifier(topicId), tier));
     }
 }

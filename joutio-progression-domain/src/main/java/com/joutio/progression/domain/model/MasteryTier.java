@@ -56,41 +56,36 @@ public enum MasteryTier {
     }
 
     /** Progression (0–100) vers le palier suivant ; 100 pour le dernier palier. */
-    public int progressPercent(int topicXp) {
+    public int progressPercent(Xp topicXp) {
         if (isLast()) {
             return 100;
         }
-
         int floor = xpThreshold;
         int span = next().xpThreshold - floor;
-        if (span <= 0 || topicXp <= floor) {
+        if (span <= 0 || topicXp.value() <= floor) {
             return 0;
         }
-
-        return Math.min(100, (int) ((long) (topicXp - floor) * 100 / span));
+        long progressed = (long) (topicXp.value() - floor) * 100 / span;
+        return (int) Math.min(100, progressed);
     }
 
     /** XP restante dans le sujet avant le palier suivant ({@code 0} pour le dernier palier). */
-    public int remainingXp(int topicXp) {
+    public Xp remainingXp(Xp topicXp) {
         if (isLast()) {
-            return 0;
+            return Xp.none();
         }
-
-        return Math.max(0, next().xpThreshold - Math.max(0, topicXp));
+        int remaining = next().xpThreshold - topicXp.value();
+        return new Xp(Math.max(0, remaining));
     }
 
-    /**
-     * Palier atteint pour une XP cumulée dans un sujet. Un joueur qui n'a jamais joué le sujet
-     * est {@link #FER}.
-     */
-    public static MasteryTier tierFor(int topicXp) {
+    /** Palier atteint pour une XP cumulée dans un sujet ; un sujet jamais joué est au {@link #FER}. */
+    public static MasteryTier tierFor(Xp topicXp) {
         MasteryTier reached = FER;
         for (MasteryTier tier : values()) {
-            if (topicXp >= tier.xpThreshold) {
+            if (topicXp.reaches(tier.xpThreshold)) {
                 reached = tier;
             }
         }
-
         return reached;
     }
 

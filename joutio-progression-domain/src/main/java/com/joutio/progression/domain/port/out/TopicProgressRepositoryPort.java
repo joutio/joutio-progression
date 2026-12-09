@@ -1,17 +1,21 @@
 package com.joutio.progression.domain.port.out;
 
-import com.joutio.progression.domain.model.TopicProgress;
-
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.TopicIdentifier;
+import com.joutio.progression.domain.query.TopicProgress;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import java.util.List;
 import java.util.Optional;
 
-/** Port sortant - read model de la progression par sujet ({@code topic_progress}). */
+/** Read model de la progression par sujet. */
+@SecondaryPort
 public interface TopicProgressRepositoryPort {
 
     void save(TopicProgress progress);
 
-    Optional<TopicProgress> find(String userId, String topicId);
+    Optional<TopicProgress> find(PlayerIdentifier playerId, TopicIdentifier topicId);
 
-    /** Sujets joués par le joueur. */
-    List<TopicProgress> findAll(String userId);
+    List<TopicProgress> findAll(PlayerIdentifier playerId);
+
+    void delete(PlayerIdentifier playerId);
 }

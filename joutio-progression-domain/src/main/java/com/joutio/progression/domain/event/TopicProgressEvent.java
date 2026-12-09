@@ -1,37 +1,37 @@
 package com.joutio.progression.domain.event;
 
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.TopicIdentifier;
 import com.joutio.progression.domain.model.MasteryTier;
-import com.joutio.progression.domain.model.TopicProgress;
-
+import com.joutio.progression.domain.model.Xp;
+import org.jmolecules.event.types.DomainEvent;
 import java.time.Instant;
 
-/**
- * La progression d'un joueur dans un sujet. Chaque événement porte la progression entière après lui
- * ({@code progress}, à sa version) : le client l'applique telle quelle à la ressource {@code topic-progress}.
- */
-public sealed interface TopicProgressEvent {
+/** La progression d'un joueur dans un sujet. */
+public sealed interface TopicProgressEvent extends DomainEvent {
 
-    String userId();
+    PlayerIdentifier playerId();
 
-    String topicId();
+    TopicIdentifier topicId();
 
-    /** La progression après l'événement. */
-    TopicProgress progress();
-
-    /**
-     * Une partie terminée dans le sujet : l'XP qu'elle rapporte ({@code gameXp}, 0 pour un entraînement) et la
-     * progression entière dans le sujet après elle.
-     */
-    record TopicProgressChangedEvent(String userId, String topicId, String gameId, int gameXp, int gameScore,
-                                     boolean won, boolean botGame, TopicProgress progress, Instant changedAt)
-            implements TopicProgressEvent {
+    /** Un duel entre humains terminé dans le sujet : l'XP qu'il rapporte, dont {@code victoryBonus} pour la victoire. */
+    record TopicXpAwardedEvent(
+            PlayerIdentifier playerId,
+            TopicIdentifier topicId,
+            GameIdentifier gameId,
+            Xp xp,
+            Xp victoryBonus,
+            Instant awardedAt
+    ) implements TopicProgressEvent {
     }
 
-    /**
-     * Un palier de maîtrise franchi, au-delà du Fer ; un duel qui en saute plusieurs les annonce tous, dans l'ordre,
-     * chacun avec la progression à sa propre version.
-     */
-    record MasteryTierReachedEvent(String userId, String topicId, MasteryTier tier, Instant reachedAt,
-                                   TopicProgress progress) implements TopicProgressEvent {
+    /** Un palier de maîtrise franchi, au-delà du Fer ; un duel qui en franchit plusieurs les annonce tous, dans l'ordre. */
+    record MasteryTierReachedEvent(
+            PlayerIdentifier playerId,
+            TopicIdentifier topicId,
+            MasteryTier tier,
+            Instant reachedAt
+    ) implements TopicProgressEvent {
     }
 }

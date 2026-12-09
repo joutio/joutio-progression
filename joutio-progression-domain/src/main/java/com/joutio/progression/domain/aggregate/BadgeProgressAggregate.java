@@ -2,9 +2,15 @@ package com.joutio.progression.domain.aggregate;
 
 import com.joutio.progression.domain.command.BadgeProgressCommand;
 import com.joutio.progression.domain.event.BadgeProgressEvent;
+import com.joutio.progression.domain.identifier.BadgeProgressIdentifier;
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.RoomIdentifier;
 import com.joutio.progression.domain.model.Badge;
-import com.joutio.progression.domain.model.BadgeProgress;
+import com.joutio.progression.domain.model.BadgeCounters;
 import com.joutio.progression.domain.model.BadgeRules;
+import com.joutio.progression.domain.model.CountedOnce;
+import com.joutio.progression.domain.model.EarnedBadges;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
 import org.axonframework.modelling.command.AggregateCreationPolicy;
@@ -12,74 +18,118 @@ import org.axonframework.modelling.command.AggregateIdentifier;
 import org.axonframework.modelling.command.AggregateLifecycle;
 import org.axonframework.modelling.command.CreationPolicy;
 import org.axonframework.spring.stereotype.Aggregate;
-
+import org.jmolecules.ddd.types.AggregateRoot;
+import org.jspecify.annotations.Nullable;
 import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
 
 /**
- * Les badges d'un joueur ({@code badge-progress:<userId>}) : compteurs des duels humains et des faits hors duel, badges
- * acquis. Chaque fait est compté une fois ; les badges sont évalués sur les compteurs à jour ({@link BadgeRules}), dans
- * l'ordre du catalogue. Un entraînement contre le bot n'arrive jamais ici. Chaque événement, badge acquis compris,
- * porte l'état entier, à la version de sa séquence.
+ * Les badges d'un joueur : chaque fait (duel, abonné, défi) compte une fois, et un badge ne s'acquiert qu'une fois,
+ * évalué sur les compteurs à jour ({@link BadgeRules}).
  */
 @Aggregate
-public class BadgeProgressAggregate {
+public class BadgeProgressAggregate implements AggregateRoot<BadgeProgressAggregate, BadgeProgressIdentifier> {
 
     @AggregateIdentifier
-    private String badgeProgressId;
-    private BadgeProgress progress;
-    private final Set<String> countedSources = new HashSet<>();
+    private BadgeProgressIdentifier badgeProgressId;
+    private BadgeCounters counters = BadgeCounters.none();
+    private EarnedBadges earned = EarnedBadges.none();
+    private CountedOnce<GameIdentifier> countedGames = CountedOnce.none();
+    private CountedOnce<PlayerIdentifier> countedFollowers = CountedOnce.none();
+    private CountedOnce<RoomIdentifier> countedChallenges = CountedOnce.none();
 
     protected BadgeProgressAggregate() {
     }
 
-    @CommandHandler
-    @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
-    public void handle(BadgeProgressCommand.RecordDuelForBadgesCommand command) {
-        String sourceKey = "game:" + command.gameId();
-        if (countedSources.contains(sourceKey)) {
-            return;
-        }
-        BadgeProgress counted = current(command.userId()).afterDuel(command.topicId(), command.xp(),
-                command.gameScore(), command.won(), command.fastAnswers(), command.imageCorrectAnswers(), command.day());
-        Set<Badge> earned = BadgeRules.evaluate(
-                counted.duelFacts(command.topicId(), command.gameScore(), command.won(), command.fastAnswers()),
-                counted.badges());
-        change(command.userId(), sourceKey, counted, earned, command.gameId());
+    @Override
+    public BadgeProgressIdentifier getId() {
+        return badgeProgressId;
     }
 
     @CommandHandler
     @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
-    public void handle(BadgeProgressCommand.RecordBadgeCounterCommand command) {
-        String sourceKey = command.metric() + ":" + command.sourceId();
-        if (countedSources.contains(sourceKey)) {
+    public void handle(BadgeProgressCommand.CountDuelCommand command) {
+        if (countedGames.contains(command.gameId())) {
             return;
         }
-        BadgeProgress counted = current(command.userId()).afterCounter(command.metric());
-        change(command.userId(), sourceKey, counted, BadgeRules.evaluateCounters(counted.counterFacts(),
-                counted.badges()), null);
+        BadgeCounters counted = counters.afterDuel(command.topicId(), command.performance(), command.day());
+        List<Badge> newlyEarned = BadgeRules.newlyEarned(counted, command.performance(), earned);
+        AggregateLifecycle.apply(new BadgeProgressEvent.DuelCountedEvent(
+                command.playerId(),
+                command.gameId(),
+                command.topicId(),
+                command.performance(),
+                command.day(),
+                command.endedAt()));
+        earn(command.playerId(), newlyEarned, command.gameId(), command.endedAt());
+    }
+
+    @CommandHandler
+    @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
+    public void handle(BadgeProgressCommand.CountFollowerCommand command) {
+        if (countedFollowers.contains(command.followerId())) {
+            return;
+        }
+        BadgeCounters counted = counters.afterFollower();
+        List<Badge> newlyEarned = BadgeRules.newlyEarned(counted, null, earned);
+        AggregateLifecycle.apply(new BadgeProgressEvent.FollowerCountedEvent(
+                command.playerId(),
+                command.followerId(),
+                command.followedAt()));
+        earn(command.playerId(), newlyEarned, null, command.followedAt());
+    }
+
+    @CommandHandler
+    @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
+    public void handle(BadgeProgressCommand.CountChallengeCommand command) {
+        if (countedChallenges.contains(command.roomId())) {
+            return;
+        }
+        BadgeCounters counted = counters.afterChallenge();
+        List<Badge> newlyEarned = BadgeRules.newlyEarned(counted, null, earned);
+        AggregateLifecycle.apply(new BadgeProgressEvent.ChallengeCountedEvent(
+                command.playerId(),
+                command.roomId(),
+                command.completedAt()));
+        earn(command.playerId(), newlyEarned, null, command.completedAt());
     }
 
     @EventSourcingHandler
-    void on(BadgeProgressEvent.BadgeProgressChangedEvent event) {
-        this.badgeProgressId = BadgeProgressCommand.badgeProgressId(event.userId());
-        this.progress = event.progress();
-        this.countedSources.add(event.sourceKey());
+    void on(BadgeProgressEvent.DuelCountedEvent event) {
+        this.badgeProgressId = BadgeProgressIdentifier.of(event.playerId());
+        this.counters = counters.afterDuel(event.topicId(), event.performance(), event.day());
+        this.countedGames = countedGames.with(event.gameId());
     }
 
-    private BadgeProgress current(String userId) {
-        return progress == null ? BadgeProgress.initial(userId) : progress;
+    @EventSourcingHandler
+    void on(BadgeProgressEvent.FollowerCountedEvent event) {
+        this.badgeProgressId = BadgeProgressIdentifier.of(event.playerId());
+        this.counters = counters.afterFollower();
+        this.countedFollowers = countedFollowers.with(event.followerId());
     }
 
-    private void change(String userId, String sourceKey, BadgeProgress counted, Set<Badge> earned, String gameId) {
-        Instant now = Instant.now();
-        long version = AggregateVersion.next();
-        BadgeProgress state = counted.withBadges(earned).at(userId, version);
-        AggregateLifecycle.apply(new BadgeProgressEvent.BadgeProgressChangedEvent(userId, sourceKey, state, now));
-        for (Badge badge : earned) {
-            AggregateLifecycle.apply(new BadgeProgressEvent.BadgeEarnedEvent(userId, badge, now, gameId,
-                    state.at(userId, ++version)));
+    @EventSourcingHandler
+    void on(BadgeProgressEvent.ChallengeCountedEvent event) {
+        this.badgeProgressId = BadgeProgressIdentifier.of(event.playerId());
+        this.counters = counters.afterChallenge();
+        this.countedChallenges = countedChallenges.with(event.roomId());
+    }
+
+    @EventSourcingHandler
+    void on(BadgeProgressEvent.BadgeEarnedEvent event) {
+        this.earned = earned.with(event.badge());
+    }
+
+    private static void earn(PlayerIdentifier playerId,
+                             List<Badge> newlyEarned,
+                             @Nullable GameIdentifier gameId,
+                             Instant earnedAt) {
+        for (Badge badge : newlyEarned) {
+            AggregateLifecycle.apply(new BadgeProgressEvent.BadgeEarnedEvent(
+                    playerId,
+                    badge,
+                    gameId,
+                    earnedAt));
         }
     }
 }

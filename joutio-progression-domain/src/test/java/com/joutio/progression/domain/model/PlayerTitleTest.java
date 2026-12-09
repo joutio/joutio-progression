@@ -1,5 +1,6 @@
 package com.joutio.progression.domain.model;
 
+import com.joutio.progression.domain.identifier.TopicIdentifier;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -11,7 +12,7 @@ class PlayerTitleTest {
 
     @Test
     void key_roundTripsThroughParse() {
-        PlayerTitle title = new PlayerTitle("topic-1", MasteryTier.OR);
+        PlayerTitle title = new PlayerTitle(new TopicIdentifier("topic-1"), MasteryTier.OR);
 
         assertEquals("topic-1:OR", title.key());
         assertEquals(Optional.of(title), PlayerTitle.parse(title.key()));
@@ -21,7 +22,7 @@ class PlayerTitleTest {
     void parse_readsTheLastSeparator() {
         // Les identifiants de sujet n'ont pas de séparateur, mais on ne veut jamais couper trop tôt.
         assertEquals(
-                Optional.of(new PlayerTitle("a:b", MasteryTier.PLATINE)),
+                Optional.of(new PlayerTitle(new TopicIdentifier("a:b"), MasteryTier.PLATINE)),
                 PlayerTitle.parse("a:b:PLATINE"));
     }
 
@@ -38,7 +39,7 @@ class PlayerTitleTest {
 
     @Test
     void label_appendsTheTopicNameAndFallsBackToTheTierAlone() {
-        PlayerTitle title = new PlayerTitle("topic-1", MasteryTier.OR);
+        PlayerTitle title = new PlayerTitle(new TopicIdentifier("topic-1"), MasteryTier.OR);
 
         assertEquals("Or · Histoire", title.label("Histoire"));
         assertEquals("Or", title.label(null));

@@ -1,14 +1,17 @@
 package com.joutio.progression.domain.port.out;
 
-import com.joutio.progression.domain.model.BadgeProgress;
-
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.query.BadgeProgress;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import java.util.Optional;
 
-/** Port sortant - read model des compteurs et badges ({@code badge_progress}). */
+/** Read model des compteurs et badges. */
+@SecondaryPort
 public interface BadgeProgressRepositoryPort {
 
     void save(BadgeProgress progress);
 
-    /** Vide pour un joueur sans fait compté. */
-    Optional<BadgeProgress> find(String userId);
+    Optional<BadgeProgress> find(PlayerIdentifier playerId);
+
+    void delete(PlayerIdentifier playerId);
 }

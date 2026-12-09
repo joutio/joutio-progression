@@ -13,16 +13,16 @@ class MasteryTierTest {
 
     @Test
     void tierFor_followsTheExplicitThresholds() {
-        assertEquals(MasteryTier.FER, MasteryTier.tierFor(0));
-        assertEquals(MasteryTier.FER, MasteryTier.tierFor(499));
-        assertEquals(MasteryTier.BRONZE, MasteryTier.tierFor(500));
-        assertEquals(MasteryTier.BRONZE, MasteryTier.tierFor(1_499));
-        assertEquals(MasteryTier.ARGENT, MasteryTier.tierFor(1_500));
-        assertEquals(MasteryTier.OR, MasteryTier.tierFor(4_000));
-        assertEquals(MasteryTier.PLATINE, MasteryTier.tierFor(9_000));
-        assertEquals(MasteryTier.EMERAUDE, MasteryTier.tierFor(21_000));
-        assertEquals(MasteryTier.DIAMANT, MasteryTier.tierFor(45_000));
-        assertEquals(MasteryTier.DIAMANT, MasteryTier.tierFor(1_000_000));
+        assertEquals(MasteryTier.FER, MasteryTier.tierFor(new Xp(0)));
+        assertEquals(MasteryTier.FER, MasteryTier.tierFor(new Xp(499)));
+        assertEquals(MasteryTier.BRONZE, MasteryTier.tierFor(new Xp(500)));
+        assertEquals(MasteryTier.BRONZE, MasteryTier.tierFor(new Xp(1_499)));
+        assertEquals(MasteryTier.ARGENT, MasteryTier.tierFor(new Xp(1_500)));
+        assertEquals(MasteryTier.OR, MasteryTier.tierFor(new Xp(4_000)));
+        assertEquals(MasteryTier.PLATINE, MasteryTier.tierFor(new Xp(9_000)));
+        assertEquals(MasteryTier.EMERAUDE, MasteryTier.tierFor(new Xp(21_000)));
+        assertEquals(MasteryTier.DIAMANT, MasteryTier.tierFor(new Xp(45_000)));
+        assertEquals(MasteryTier.DIAMANT, MasteryTier.tierFor(new Xp(1_000_000)));
     }
 
     @Test
@@ -58,17 +58,17 @@ class MasteryTierTest {
     @Test
     void progressAndRemaining_bracketTheCurrentTier() {
         // Entre Or (4 000) et Platine (9 000).
-        assertEquals(0, MasteryTier.OR.progressPercent(4_000));
-        assertEquals(50, MasteryTier.OR.progressPercent(6_500));
-        assertEquals(100, MasteryTier.OR.progressPercent(9_000));
-        assertEquals(5_000, MasteryTier.OR.remainingXp(4_000));
-        assertEquals(0, MasteryTier.OR.remainingXp(9_000));
+        assertEquals(0, MasteryTier.OR.progressPercent(new Xp(4_000)));
+        assertEquals(50, MasteryTier.OR.progressPercent(new Xp(6_500)));
+        assertEquals(100, MasteryTier.OR.progressPercent(new Xp(9_000)));
+        assertEquals(new Xp(5_000), MasteryTier.OR.remainingXp(new Xp(4_000)));
+        assertEquals(new Xp(0), MasteryTier.OR.remainingXp(new Xp(9_000)));
     }
 
     @Test
     void lastTier_isAlwaysComplete() {
-        assertEquals(100, MasteryTier.DIAMANT.progressPercent(45_000));
-        assertEquals(0, MasteryTier.DIAMANT.remainingXp(45_000));
+        assertEquals(100, MasteryTier.DIAMANT.progressPercent(new Xp(45_000)));
+        assertEquals(new Xp(0), MasteryTier.DIAMANT.remainingXp(new Xp(45_000)));
     }
 
     @Test

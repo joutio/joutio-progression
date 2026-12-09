@@ -1,17 +1,24 @@
 package com.joutio.progression.domain.port.out;
 
-import com.joutio.progression.domain.model.GameReward;
-import com.joutio.progression.domain.model.GameXp;
-
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.query.GameReward;
+import com.joutio.progression.domain.query.GameXp;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import java.util.List;
 import java.util.Optional;
 
-/** Port sortant - read model des récompenses de partie ({@code game_reward}). */
+/** Read model des récompenses de partie. */
+@SecondaryPort
 public interface GameRewardRepositoryPort {
 
     void save(GameReward reward);
 
-    Optional<GameReward> find(String userId, String gameId);
+    Optional<GameReward> find(PlayerIdentifier playerId, GameIdentifier gameId);
 
-    List<GameXp> findGameXp(String userId, List<String> gameIds);
+    List<GameXp> findGameXp(PlayerIdentifier playerId, List<GameIdentifier> gameIds);
+
+    void delete(PlayerIdentifier playerId);
+
+    void deleteAll();
 }

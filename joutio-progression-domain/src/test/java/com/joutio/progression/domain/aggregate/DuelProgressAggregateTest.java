@@ -1,64 +1,105 @@
 package com.joutio.progression.domain.aggregate;
 
-import com.joutio.progression.domain.command.DuelProgressCommand.RecordDuelCommand;
-import com.joutio.progression.domain.event.DuelProgressEvent.DuelProgressChangedEvent;
+import com.joutio.progression.domain.command.DuelProgressCommand;
+import com.joutio.progression.domain.event.DuelProgressEvent;
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.model.AnswerCount;
 import com.joutio.progression.domain.model.DuelOutcome;
-import com.joutio.progression.domain.model.DuelProgress;
+import com.joutio.progression.domain.model.DuelPerformance;
+import com.joutio.progression.domain.model.GameScore;
+import com.joutio.progression.domain.model.EloChange;
+import com.joutio.progression.domain.model.EloRating;
 import org.axonframework.test.aggregate.AggregateTestFixture;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
 
-import static com.joutio.progression.domain.aggregate.AggregateMatchers.only;
-
 class DuelProgressAggregateTest {
 
+    private static final PlayerIdentifier PLAYER = new PlayerIdentifier("u1");
     private static final Instant AT = Instant.parse("2026-12-01T10:00:00Z");
-    private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
+    private static final LocalDate DAY = LocalDate.parse("2026-12-01");
+    private static final PlayerIdentifier OPPONENT = new PlayerIdentifier("u2");
 
     private final AggregateTestFixture<DuelProgressAggregate> fixture =
             new AggregateTestFixture<>(DuelProgressAggregate.class);
 
     @Test
-    void firstWin_movesEloWithTheFixedK_andUpdatesTheRecord() {
+    void aFirstWin_movesTheEloFromTheInitialRating() {
         fixture.givenNoPriorActivity()
-                .when(RecordDuelCommand.of("u1", "g1", "u2", 200, DuelOutcome.WIN, 120, DAY))
-                .expectEventsMatching(only(DuelProgressChangedEvent.class, event -> event.rated()
-                        && event.ratingDelta() == 10
-                        && event.progress().equals(new DuelProgress("u1", 210, 210, 1, 1, 0, 0, 1, 1, 120, 0))));
+                .when(record("g1", DuelOutcome.WIN))
+                .expectEvents(recorded("g1", DuelOutcome.WIN, 200, 10, true));
     }
 
     @Test
-    void lossAndDraw_resetTheWinStreak_andKeepThePeak() {
-        DuelProgress before = new DuelProgress("u1", 250, 260, 5, 4, 0, 1, 3, 3, 150, 0);
-        fixture.given(changed("g0", "u3", before, true))
-                .when(RecordDuelCommand.of("u1", "g1", "u2", 250, DuelOutcome.DRAW, 80, DAY))
-                .expectEventsMatching(only(DuelProgressChangedEvent.class, event ->
-                        event.progress().currentWinStreak() == 0 && event.progress().draws() == 1
-                                && event.progress().peakRating() == 260 && event.progress().bestScore() == 150));
-    }
-
-    @Test
-    void thirdDuelAgainstTheSameOpponentTheSameDay_isNotRated() {
-        DuelProgress before = new DuelProgress("u1", 220, 220, 2, 2, 0, 0, 2, 2, 100, 1);
-        fixture.given(changed("g1", "u2", before, true), changed("g2", "u2", before, true))
-                .when(RecordDuelCommand.of("u1", "g3", "u2", 200, DuelOutcome.WIN, 100, DAY))
-                .expectEventsMatching(only(DuelProgressChangedEvent.class, event -> !event.rated()
-                        && event.ratingDelta() == 0 && event.progress().rating() == 220
-                        && event.progress().wins() == 3 && event.progress().ratedGames() == 2
-                        && event.progress().version() == 2));
-    }
-
-    @Test
-    void sameGame_isCountedOnce() {
-        fixture.given(changed("g1", "u2", DuelProgress.initial("u1"), true))
-                .when(RecordDuelCommand.of("u1", "g1", "u2", 200, DuelOutcome.WIN, 100, DAY))
+    void sameGame_isRecordedOnce() {
+        fixture.given(recorded("g1", DuelOutcome.WIN, 200, 10, true))
+                .when(record("g1", DuelOutcome.WIN))
                 .expectNoEvents();
     }
 
-    private static DuelProgressChangedEvent changed(String gameId, String opponentId, DuelProgress progress,
-                                                    boolean rated) {
-        return new DuelProgressChangedEvent("u1", gameId, opponentId, DAY, progress, 0, rated, AT);
+    @Test
+    void beyondTheDailyCap_theDuelIsNotRated() {
+        fixture.given(
+                        recorded("g1", DuelOutcome.WIN, 200, 10, true),
+                        recorded("g2", DuelOutcome.WIN, 210, 9, true))
+                .when(record("g3", DuelOutcome.WIN))
+                .expectEvents(recorded("g3", DuelOutcome.WIN, 219, 0, false));
+    }
+
+    @Test
+    void theCap_isPerDay() {
+        DuelProgressCommand.RecordDuelCommand nextDay = DuelProgressCommand.RecordDuelCommand.of(
+                PLAYER,
+                new GameIdentifier("g3"),
+                OPPONENT,
+                EloRating.initial(),
+                performance(100, DuelOutcome.LOSS),
+                DAY.plusDays(1),
+                AT);
+        fixture.given(
+                        recorded("g1", DuelOutcome.WIN, 200, 10, true),
+                        recorded("g2", DuelOutcome.WIN, 210, 9, true))
+                .when(nextDay)
+                .expectEventsMatching(org.axonframework.test.matchers.Matchers.payloadsMatching(
+                        org.axonframework.test.matchers.Matchers.exactSequenceOf(
+                                org.axonframework.test.matchers.Matchers.predicate(
+                                        event -> ((DuelProgressEvent.DuelRecordedEvent) event).rated()),
+                                org.axonframework.test.matchers.Matchers.andNoMore())));
+    }
+
+    private static DuelProgressCommand.RecordDuelCommand record(String gameId, DuelOutcome outcome) {
+        return DuelProgressCommand.RecordDuelCommand.of(
+                PLAYER,
+                new GameIdentifier(gameId),
+                OPPONENT,
+                EloRating.initial(),
+                performance(100, outcome),
+                DAY,
+                AT);
+    }
+
+    private static DuelProgressEvent.DuelRecordedEvent recorded(String gameId,
+                                                                DuelOutcome outcome,
+                                                                int ratingBefore,
+                                                                int change,
+                                                                boolean rated) {
+        return new DuelProgressEvent.DuelRecordedEvent(
+                PLAYER,
+                new GameIdentifier(gameId),
+                OPPONENT,
+                outcome,
+                new GameScore(100),
+                new EloRating(ratingBefore),
+                new EloChange(change),
+                rated,
+                DAY,
+                AT);
+    }
+
+    private static DuelPerformance performance(int score, DuelOutcome outcome) {
+        return new DuelPerformance(new GameScore(score), outcome, AnswerCount.none(), AnswerCount.none());
     }
 }

@@ -1,34 +1,33 @@
 package com.joutio.progression.application.handler.query;
 
-import com.joutio.progression.domain.model.BadgeCollectionResponse;
-import com.joutio.progression.domain.model.BadgeProgress;
-import com.joutio.progression.domain.model.DuelProgress;
-import com.joutio.progression.domain.model.GameReward;
-import com.joutio.progression.domain.model.GameXp;
-import com.joutio.progression.domain.model.PlayerUnlocks;
-import com.joutio.progression.domain.model.TitlesResponse;
-import com.joutio.progression.domain.model.TopicProgress;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.model.TopicXpTally;
 import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
 import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
 import com.joutio.progression.domain.port.out.GameRewardRepositoryPort;
 import com.joutio.progression.domain.port.out.TopicProgressRepositoryPort;
 import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
+import com.joutio.progression.domain.query.BadgeCollection;
+import com.joutio.progression.domain.query.BadgeProgress;
+import com.joutio.progression.domain.query.DuelProgress;
+import com.joutio.progression.domain.query.GameReward;
+import com.joutio.progression.domain.query.GameXp;
+import com.joutio.progression.domain.query.PlayerTitles;
+import com.joutio.progression.domain.query.PlayerUnlocks;
 import com.joutio.progression.domain.query.ProgressionQuery;
-import com.joutio.progression.infrastructure.properties.AppProperties;
+import com.joutio.progression.domain.query.TopicProgress;
 import org.axonframework.queryhandling.QueryHandler;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
-
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
- * Lectures de la progression : les records tels que les projections les stockent, leurs événements émis par les
- * projections ; valeurs de départ à la version -1 quand le client en a besoin.
+ * Lectures de la progression : les records tels que les projections les stockent ; valeurs de départ à la version -1
+ * quand le client en a besoin.
  */
 @Component
 public class ProgressionQueryHandler {
@@ -40,80 +39,83 @@ public class ProgressionQueryHandler {
     private final UnlockRepositoryPort unlocks;
     private final ZoneId zone;
 
-    public ProgressionQueryHandler(DuelProgressRepositoryPort duels, TopicProgressRepositoryPort topics,
-                                   BadgeProgressRepositoryPort badges, GameRewardRepositoryPort gameRewards,
-                                   UnlockRepositoryPort unlocks, AppProperties properties) {
+    public ProgressionQueryHandler(DuelProgressRepositoryPort duels,
+                                   TopicProgressRepositoryPort topics,
+                                   BadgeProgressRepositoryPort badges,
+                                   GameRewardRepositoryPort gameRewards,
+                                   UnlockRepositoryPort unlocks,
+                                   ZoneId activityZone) {
         this.duels = duels;
         this.topics = topics;
         this.badges = badges;
         this.gameRewards = gameRewards;
         this.unlocks = unlocks;
-        this.zone = ZoneId.of(properties.activity().zone());
+        this.zone = activityZone;
     }
 
-    /** Elo de départ à la version -1 avant tout duel humain. */
     @QueryHandler
     public DuelProgress handle(ProgressionQuery.GetDuelProgressQuery query) {
-        return handle(new ProgressionQuery.GetProgressionsByIdsQuery(List.of(query.userId()))).getFirst();
+        return duels.find(query.playerId()).orElseGet(() -> DuelProgress.initial(query.playerId()));
     }
 
     @QueryHandler
     public List<DuelProgress> handle(ProgressionQuery.GetProgressionsByIdsQuery query) {
-        Map<String, DuelProgress> byId = duels.findAll(query.userIds());
-        return query.userIds().stream()
-                .map(userId -> byId.getOrDefault(userId, DuelProgress.initial(userId)))
+        Map<PlayerIdentifier, DuelProgress> known = duels.findAll(query.playerIds());
+        return query.playerIds().stream()
+                .map(playerId -> known.getOrDefault(playerId, DuelProgress.initial(playerId)))
                 .toList();
     }
 
-    /** Aucun fait compté : compteurs vides à la version -1. */
     @QueryHandler
     public BadgeProgress handle(ProgressionQuery.GetBadgeProgressQuery query) {
-        return badges.find(query.userId()).orElseGet(() -> BadgeProgress.initial(query.userId()));
+        return badges.find(query.playerId()).orElseGet(() -> BadgeProgress.initial(query.playerId()));
     }
 
-    /** Un sujet jamais joué : 0 XP, version -1. */
     @QueryHandler
     public TopicProgress handle(ProgressionQuery.GetTopicProgressQuery query) {
-        return topics.find(query.userId(), query.topicId())
-                .orElseGet(() -> TopicProgress.initial(query.userId(), query.topicId()));
+        return topics.find(query.playerId(), query.topicId())
+                .orElseGet(() -> TopicProgress.initial(query.playerId(), query.topicId()));
     }
 
     /** {@code null} tant que rien n'est compté pour ce joueur et cette partie. */
     @QueryHandler
     public @Nullable GameReward handle(ProgressionQuery.GetGameRewardQuery query) {
-        return gameRewards.find(query.userId(), query.gameId()).orElse(null);
+        return gameRewards.find(query.playerId(), query.gameId()).orElse(null);
     }
 
     /** Parties humaines décroissantes, puis XP décroissante, puis sujet. */
     @QueryHandler
     public List<TopicProgress> handle(ProgressionQuery.GetTopicProgressionsQuery query) {
-        return topics.findAll(query.userId()).stream()
+        return topics.findAll(query.playerId()).stream()
                 .sorted(Comparator.comparingInt(TopicProgress::games).reversed()
-                        .thenComparing(Comparator.comparingInt(TopicProgress::xp).reversed())
-                        .thenComparing(TopicProgress::topicId))
+                        .thenComparing(Comparator.comparing(TopicProgress::xp).reversed())
+                        .thenComparing(progress -> progress.topicId().value()))
                 .toList();
     }
 
     @QueryHandler
     public List<GameXp> handle(ProgressionQuery.GetGamesXpQuery query) {
-        return gameRewards.findGameXp(query.userId(), query.gameIds());
+        return gameRewards.findGameXp(query.playerId(), query.gameIds());
     }
 
     @QueryHandler
     public PlayerUnlocks handle(ProgressionQuery.GetUnlocksQuery query) {
-        return unlocks.findByUserId(query.userId());
+        return unlocks.findByPlayerId(query.playerId());
     }
 
     @QueryHandler
-    public TitlesResponse handle(ProgressionQuery.GetTitlesQuery query) {
-        Map<String, Integer> xpByTopic = topics.findAll(query.userId()).stream()
-                .collect(Collectors.toMap(TopicProgress::topicId, TopicProgress::xp));
-        return TitlesResponse.of(unlocks.findByUserId(query.userId()).titles(), xpByTopic);
+    public PlayerTitles handle(ProgressionQuery.GetTitlesQuery query) {
+        TopicXpTally topicXp = TopicXpTally.none();
+        for (TopicProgress progress : topics.findAll(query.playerId())) {
+            topicXp = topicXp.with(progress.topicId(), progress.xp());
+        }
+        return PlayerTitles.of(unlocks.findByPlayerId(query.playerId()).titles(), topicXp);
     }
 
     @QueryHandler
-    public BadgeCollectionResponse handle(ProgressionQuery.GetBadgeCollectionQuery query) {
-        BadgeProgress progress = badges.find(query.userId()).orElseGet(() -> BadgeProgress.initial(query.userId()));
-        return BadgeCollectionResponse.of(progress, unlocks.findByUserId(query.userId()).badges(), LocalDate.now(zone));
+    public BadgeCollection handle(ProgressionQuery.GetBadgeCollectionQuery query) {
+        BadgeProgress progress = badges.find(query.playerId())
+                .orElseGet(() -> BadgeProgress.initial(query.playerId()));
+        return BadgeCollection.of(progress, unlocks.findByPlayerId(query.playerId()).badges(), LocalDate.now(zone));
     }
 }

@@ -1,37 +1,17 @@
 package com.joutio.progression.infrastructure.out.persistence.entity;
 
 import com.joutio.progression.domain.model.Badge;
-
+import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 import java.io.Serializable;
-import java.util.Objects;
 
-/** Clé composite de {@link BadgeUnlockEntity}. */
+/** Clé composite. */
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode
 public class BadgeUnlockKey implements Serializable {
 
-    private String userId;
+    private String playerId;
     private Badge badge;
-
-    public BadgeUnlockKey() {
-    }
-
-    public BadgeUnlockKey(String userId, Badge badge) {
-        this.userId = userId;
-        this.badge = badge;
-    }
-
-    @Override
-    public boolean equals(Object other) {
-        if (this == other) {
-            return true;
-        }
-        if (!(other instanceof BadgeUnlockKey that)) {
-            return false;
-        }
-        return Objects.equals(userId, that.userId) && badge == that.badge;
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(userId, badge);
-    }
 }

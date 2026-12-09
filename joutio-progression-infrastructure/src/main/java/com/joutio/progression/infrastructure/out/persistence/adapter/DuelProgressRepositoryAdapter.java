@@ -1,53 +1,82 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
-import com.joutio.progression.domain.model.DuelProgress;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.model.EloRating;
+import com.joutio.progression.domain.model.GameScore;
+import com.joutio.progression.domain.model.WinStreak;
 import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import com.joutio.progression.domain.query.DuelProgress;
+import com.joutio.progression.infrastructure.out.persistence.entity.DuelProgressJpaEntity;
+import com.joutio.progression.infrastructure.out.persistence.repository.DuelProgressJpaRepository;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
-
-import java.util.HashMap;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
+/** Read model de la progression en duel. */
 @Component
+@SecondaryAdapter
 public class DuelProgressRepositoryAdapter implements DuelProgressRepositoryPort {
 
-    private final NamedParameterJdbcTemplate jdbc;
+    private final DuelProgressJpaRepository duels;
 
-    public DuelProgressRepositoryAdapter(NamedParameterJdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public DuelProgressRepositoryAdapter(DuelProgressJpaRepository duels) {
+        this.duels = duels;
     }
 
     @Override
+    @Transactional
     public void save(DuelProgress progress) {
-        jdbc.getJdbcTemplate().update("""
-                INSERT INTO duel_progress (user_id, rating, peak_rating, rated_games, wins, draws, losses,
-                                           current_win_streak, best_win_streak, best_score, version)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (user_id) DO UPDATE SET
-                    rating = EXCLUDED.rating, peak_rating = EXCLUDED.peak_rating, rated_games = EXCLUDED.rated_games,
-                    wins = EXCLUDED.wins, draws = EXCLUDED.draws, losses = EXCLUDED.losses,
-                    current_win_streak = EXCLUDED.current_win_streak, best_win_streak = EXCLUDED.best_win_streak,
-                    best_score = EXCLUDED.best_score, version = EXCLUDED.version""",
-                progress.userId(), progress.rating(), progress.peakRating(), progress.ratedGames(), progress.wins(),
-                progress.draws(), progress.losses(), progress.currentWinStreak(), progress.bestWinStreak(),
-                progress.bestScore(), progress.version());
+        DuelProgressJpaEntity entity = new DuelProgressJpaEntity();
+        entity.setPlayerId(progress.playerId().value());
+        entity.setRating(progress.rating().value());
+        entity.setPeakRating(progress.peakRating().value());
+        entity.setRatedGames(progress.ratedGames());
+        entity.setWins(progress.wins());
+        entity.setDraws(progress.draws());
+        entity.setLosses(progress.losses());
+        entity.setCurrentWinStreak(progress.winStreak().current());
+        entity.setBestWinStreak(progress.winStreak().best());
+        entity.setBestScore(progress.bestScore().value());
+        entity.setVersion(progress.version());
+        duels.save(entity);
     }
 
     @Override
-    public Map<String, DuelProgress> findAll(List<String> userIds) {
-        Map<String, DuelProgress> byUser = new HashMap<>();
-        if (userIds.isEmpty()) {
-            return byUser;
-        }
-        jdbc.query("SELECT * FROM duel_progress WHERE user_id IN (:ids)", Map.of("ids", userIds),
-                row -> {
-                    byUser.put(row.getString("user_id"), new DuelProgress(row.getString("user_id"),
-                            row.getInt("rating"), row.getInt("peak_rating"), row.getInt("rated_games"),
-                            row.getInt("wins"), row.getInt("draws"), row.getInt("losses"),
-                            row.getInt("current_win_streak"), row.getInt("best_win_streak"), row.getInt("best_score"),
-                            row.getLong("version")));
-                });
-        return byUser;
+    @Transactional(readOnly = true)
+    public Optional<DuelProgress> find(PlayerIdentifier playerId) {
+        return duels.findById(playerId.value()).map(DuelProgressRepositoryAdapter::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<PlayerIdentifier, DuelProgress> findAll(List<PlayerIdentifier> playerIds) {
+        List<String> ids = playerIds.stream().map(PlayerIdentifier::value).toList();
+        return duels.findAllById(ids).stream()
+                .map(DuelProgressRepositoryAdapter::toDomain)
+                .collect(Collectors.toMap(DuelProgress::playerId, progress -> progress));
+    }
+
+    @Override
+    @Transactional
+    public void delete(PlayerIdentifier playerId) {
+        duels.deleteById(playerId.value());
+    }
+
+    private static DuelProgress toDomain(DuelProgressJpaEntity entity) {
+        return new DuelProgress(
+                new PlayerIdentifier(entity.getPlayerId()),
+                new EloRating(entity.getRating()),
+                new EloRating(entity.getPeakRating()),
+                entity.getRatedGames(),
+                entity.getWins(),
+                entity.getDraws(),
+                entity.getLosses(),
+                new WinStreak(entity.getCurrentWinStreak(), entity.getBestWinStreak()),
+                new GameScore(entity.getBestScore()),
+                entity.getVersion());
     }
 }

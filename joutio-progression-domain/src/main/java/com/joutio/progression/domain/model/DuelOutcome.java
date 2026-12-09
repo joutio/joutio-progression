@@ -1,14 +1,10 @@
 package com.joutio.progression.domain.model;
 
-/** Issue d'un duel pour un joueur. */
+/** L'issue d'un duel pour un joueur. */
 public enum DuelOutcome {
     WIN,
     DRAW,
     LOSS;
-
-    public static DuelOutcome of(boolean won, boolean draw) {
-        return draw ? DRAW : won ? WIN : LOSS;
-    }
 
     /** Score Elo du duel : 1, ½ ou 0. */
     public double eloScore() {
@@ -17,5 +13,9 @@ public enum DuelOutcome {
             case DRAW -> 0.5;
             case LOSS -> 0.0;
         };
+    }
+
+    public boolean won() {
+        return this == WIN;
     }
 }

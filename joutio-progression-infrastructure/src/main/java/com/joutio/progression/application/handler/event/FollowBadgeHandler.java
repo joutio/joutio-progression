@@ -1,15 +1,15 @@
 package com.joutio.progression.application.handler.event;
 
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.player.domain.event.PlayerFollowEvent.PlayerFollowedEvent;
-import com.joutio.progression.domain.command.BadgeProgressCommand.RecordBadgeCounterCommand;
-import com.joutio.progression.domain.model.BadgeMetric;
+import com.joutio.player.domain.event.PlayerFollowEvent;
+import com.joutio.progression.domain.command.BadgeProgressCommand;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.springframework.stereotype.Component;
 
-/** Badge Social : un abonné gagné (player) compte pour le joueur suivi, une fois par suiveur. Un désabonnement ne retire rien. */
+/** Badge Social : un abonné gagné (player) compte pour le joueur suivi, une fois par suiveur. */
 @Component
 @ProcessingGroup("follow-badge")
 public class FollowBadgeHandler {
@@ -21,10 +21,13 @@ public class FollowBadgeHandler {
     }
 
     @EventHandler
-    public void on(PlayerFollowedEvent event) {
-        if (!JoutioConstants.SYSTEM_USER_ID.equals(event.followedId())) {
-            commandGateway.send(RecordBadgeCounterCommand.of(event.followedId(), BadgeMetric.FOLLOWERS_GAINED,
-                    event.followerId()));
+    public void on(PlayerFollowEvent.PlayerFollowedEvent event) {
+        if (JoutioConstants.SYSTEM_USER_ID.equals(event.followedId().value())) {
+            return;
         }
+        commandGateway.send(BadgeProgressCommand.CountFollowerCommand.of(
+                new PlayerIdentifier(event.followedId().value()),
+                new PlayerIdentifier(event.followerId().value()),
+                event.followedAt()));
     }
 }

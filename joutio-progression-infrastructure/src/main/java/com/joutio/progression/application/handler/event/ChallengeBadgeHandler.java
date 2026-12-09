@@ -1,9 +1,10 @@
 package com.joutio.progression.application.handler.event;
 
-import com.joutio.matchmaking.domain.event.RoomEvent.RoomCompletedEvent;
+import com.joutio.matchmaking.domain.event.RoomEvent;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.progression.domain.command.BadgeProgressCommand.RecordBadgeCounterCommand;
-import com.joutio.progression.domain.model.BadgeMetric;
+import com.joutio.progression.domain.command.BadgeProgressCommand;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.RoomIdentifier;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
@@ -24,11 +25,14 @@ public class ChallengeBadgeHandler {
     }
 
     @EventHandler
-    public void on(RoomCompletedEvent event) {
-        if (event.origin() != null && event.origin().requiresAcceptance() && event.initiatorId() != null
-                && !JoutioConstants.SYSTEM_USER_ID.equals(event.initiatorId())) {
-            commandGateway.send(RecordBadgeCounterCommand.of(event.initiatorId(), BadgeMetric.CHALLENGES_SENT,
-                    event.roomId()));
+    public void on(RoomEvent.RoomCompletedEvent event) {
+        boolean challenge = event.origin().requiresAcceptance();
+        if (!challenge || JoutioConstants.SYSTEM_USER_ID.equals(event.initiatorId().value())) {
+            return;
         }
+        commandGateway.send(BadgeProgressCommand.CountChallengeCommand.of(
+                new PlayerIdentifier(event.initiatorId().value()),
+                new RoomIdentifier(event.roomId().value()),
+                event.completedAt()));
     }
 }

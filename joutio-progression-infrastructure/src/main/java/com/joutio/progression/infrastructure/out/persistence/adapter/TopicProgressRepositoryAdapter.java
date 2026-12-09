@@ -1,43 +1,69 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
-import com.joutio.progression.domain.model.TopicProgress;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.TopicIdentifier;
+import com.joutio.progression.domain.model.Xp;
 import com.joutio.progression.domain.port.out.TopicProgressRepositoryPort;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.joutio.progression.domain.query.TopicProgress;
+import com.joutio.progression.infrastructure.out.persistence.entity.TopicProgressJpaEntity;
+import com.joutio.progression.infrastructure.out.persistence.entity.TopicProgressKey;
+import com.joutio.progression.infrastructure.out.persistence.repository.TopicProgressJpaRepository;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
-
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 
+/** Read model de la progression par sujet. */
 @Component
+@SecondaryAdapter
 public class TopicProgressRepositoryAdapter implements TopicProgressRepositoryPort {
 
-    private static final RowMapper<TopicProgress> ROW = (row, _) -> new TopicProgress(row.getString("user_id"),
-            row.getString("topic_id"), row.getInt("xp"), row.getInt("games"), row.getLong("version"));
+    private final TopicProgressJpaRepository topics;
 
-    private final JdbcTemplate jdbc;
-
-    public TopicProgressRepositoryAdapter(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public TopicProgressRepositoryAdapter(TopicProgressJpaRepository topics) {
+        this.topics = topics;
     }
 
     @Override
+    @Transactional
     public void save(TopicProgress progress) {
-        jdbc.update("""
-                INSERT INTO topic_progress (user_id, topic_id, xp, games, version) VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (user_id, topic_id) DO UPDATE
-                SET xp = EXCLUDED.xp, games = EXCLUDED.games, version = EXCLUDED.version""",
-                progress.userId(), progress.topicId(), progress.xp(), progress.games(), progress.version());
+        TopicProgressJpaEntity entity = new TopicProgressJpaEntity();
+        entity.setPlayerId(progress.playerId().value());
+        entity.setTopicId(progress.topicId().value());
+        entity.setXp(progress.xp().value());
+        entity.setGames(progress.games());
+        entity.setVersion(progress.version());
+        topics.save(entity);
     }
 
     @Override
-    public Optional<TopicProgress> find(String userId, String topicId) {
-        return jdbc.query("SELECT * FROM topic_progress WHERE user_id = ? AND topic_id = ?", ROW, userId, topicId)
-                .stream().findFirst();
+    @Transactional(readOnly = true)
+    public Optional<TopicProgress> find(PlayerIdentifier playerId, TopicIdentifier topicId) {
+        return topics.findById(new TopicProgressKey(playerId.value(), topicId.value()))
+                .map(TopicProgressRepositoryAdapter::toDomain);
     }
 
     @Override
-    public List<TopicProgress> findAll(String userId) {
-        return jdbc.query("SELECT * FROM topic_progress WHERE user_id = ?", ROW, userId);
+    @Transactional(readOnly = true)
+    public List<TopicProgress> findAll(PlayerIdentifier playerId) {
+        return topics.findByPlayerId(playerId.value()).stream()
+                .map(TopicProgressRepositoryAdapter::toDomain)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void delete(PlayerIdentifier playerId) {
+        topics.deleteByPlayerId(playerId.value());
+    }
+
+    private static TopicProgress toDomain(TopicProgressJpaEntity entity) {
+        return new TopicProgress(
+                new PlayerIdentifier(entity.getPlayerId()),
+                new TopicIdentifier(entity.getTopicId()),
+                new Xp(entity.getXp()),
+                entity.getGames(),
+                entity.getVersion());
     }
 }

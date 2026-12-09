@@ -1,24 +1,23 @@
 package com.joutio.progression.domain.port.out;
 
-import com.joutio.progression.domain.model.BadgeUnlock;
-import com.joutio.progression.domain.model.PlayerUnlocks;
-import com.joutio.progression.domain.model.TitleUnlock;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.query.BadgeUnlock;
+import com.joutio.progression.domain.query.PlayerUnlocks;
+import com.joutio.progression.domain.query.TitleUnlock;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
-
-/**
- * Persistance du read model des déblocages (titres et badges datés).
- *
- * <p>Les écritures sont idempotentes : un déblocage déjà connu garde sa date la plus ancienne.</p>
- */
+/** Read model des déblocages datés : un déblocage déjà connu garde sa date la plus ancienne. */
+@SecondaryPort
 public interface UnlockRepositoryPort {
 
     void saveTitle(TitleUnlock unlock);
 
     void saveBadge(BadgeUnlock unlock);
 
-    /** Déblocages d'un joueur ; vide s'il n'en a aucun. */
-    PlayerUnlocks findByUserId(String userId);
+    PlayerUnlocks findByPlayerId(PlayerIdentifier playerId);
 
-    /** Vide le read model (reset du processeur). */
+    void delete(PlayerIdentifier playerId);
+
+    /** Vide le read model (rejeu). */
     void deleteAll();
 }

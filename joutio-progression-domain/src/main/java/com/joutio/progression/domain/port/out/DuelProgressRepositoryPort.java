@@ -1,15 +1,22 @@
 package com.joutio.progression.domain.port.out;
 
-import com.joutio.progression.domain.model.DuelProgress;
-
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.query.DuelProgress;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
-/** Port sortant - read model de la progression en duel ({@code duel_progress}). */
+/** Read model de la progression en duel. */
+@SecondaryPort
 public interface DuelProgressRepositoryPort {
 
     void save(DuelProgress progress);
 
+    Optional<DuelProgress> find(PlayerIdentifier playerId);
+
     /** Progression des joueurs connus ; un joueur sans duel humain est absent. */
-    Map<String, DuelProgress> findAll(List<String> userIds);
+    Map<PlayerIdentifier, DuelProgress> findAll(List<PlayerIdentifier> playerIds);
+
+    void delete(PlayerIdentifier playerId);
 }

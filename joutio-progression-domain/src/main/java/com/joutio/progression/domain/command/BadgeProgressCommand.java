@@ -1,37 +1,85 @@
 package com.joutio.progression.domain.command;
 
-import com.joutio.progression.domain.model.BadgeMetric;
+import com.joutio.progression.domain.identifier.BadgeProgressIdentifier;
+import com.joutio.progression.domain.identifier.GameIdentifier;
+import com.joutio.progression.domain.identifier.PlayerIdentifier;
+import com.joutio.progression.domain.identifier.RoomIdentifier;
+import com.joutio.progression.domain.identifier.TopicIdentifier;
+import com.joutio.progression.domain.model.DuelPerformance;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
-
+import org.jmolecules.architecture.cqrs.Command;
+import java.time.Instant;
 import java.time.LocalDate;
 
-/** Les badges d'un joueur, identifiés par {@code badge-progress:<userId>}. */
-public interface BadgeProgressCommand {
+/** Les badges d'un joueur : chaque commande compte un fait, une fois, puis évalue les badges. */
+public sealed interface BadgeProgressCommand {
 
-    static String badgeProgressId(String userId) {
-        return "badge-progress:" + userId;
-    }
+    /** Compte un duel entre humains terminé, joué le jour local {@code day}, une fois par partie. */
+    @Command
+    record CountDuelCommand(
+            @TargetAggregateIdentifier BadgeProgressIdentifier badgeProgressId,
+            PlayerIdentifier playerId,
+            GameIdentifier gameId,
+            TopicIdentifier topicId,
+            DuelPerformance performance,
+            LocalDate day,
+            Instant endedAt
+    ) implements BadgeProgressCommand {
 
-    /** Compte un duel humain terminé, une fois par partie, puis évalue les badges. */
-    record RecordDuelForBadgesCommand(@TargetAggregateIdentifier String badgeProgressId, String userId, String gameId,
-                                      String topicId, int xp, int gameScore, boolean won, int fastAnswers,
-                                      int imageCorrectAnswers, LocalDate day) implements BadgeProgressCommand {
-
-        public static RecordDuelForBadgesCommand of(String userId, String gameId, String topicId, int xp,
-                                                    int gameScore, boolean won, int fastAnswers,
-                                                    int imageCorrectAnswers, LocalDate day) {
-            return new RecordDuelForBadgesCommand(BadgeProgressCommand.badgeProgressId(userId), userId, gameId,
-                    topicId, xp, gameScore, won, fastAnswers, imageCorrectAnswers, day);
+        public static CountDuelCommand of(PlayerIdentifier playerId,
+                                          GameIdentifier gameId,
+                                          TopicIdentifier topicId,
+                                          DuelPerformance performance,
+                                          LocalDate day,
+                                          Instant endedAt) {
+            return new CountDuelCommand(
+                    BadgeProgressIdentifier.of(playerId),
+                    playerId,
+                    gameId,
+                    topicId,
+                    performance,
+                    day,
+                    endedAt);
         }
     }
 
-    /** Compte un fait hors duel (abonné gagné, défi abouti), une fois par {@code sourceId}, puis évalue les badges. */
-    record RecordBadgeCounterCommand(@TargetAggregateIdentifier String badgeProgressId, String userId,
-                                     BadgeMetric metric, String sourceId) implements BadgeProgressCommand {
+    /** Compte un abonné gagné, une fois par suiveur (se désabonner ne retire rien). */
+    @Command
+    record CountFollowerCommand(
+            @TargetAggregateIdentifier BadgeProgressIdentifier badgeProgressId,
+            PlayerIdentifier playerId,
+            PlayerIdentifier followerId,
+            Instant followedAt
+    ) implements BadgeProgressCommand {
 
-        public static RecordBadgeCounterCommand of(String userId, BadgeMetric metric, String sourceId) {
-            return new RecordBadgeCounterCommand(BadgeProgressCommand.badgeProgressId(userId), userId, metric,
-                    sourceId);
+        public static CountFollowerCommand of(PlayerIdentifier playerId,
+                                              PlayerIdentifier followerId,
+                                              Instant followedAt) {
+            return new CountFollowerCommand(
+                    BadgeProgressIdentifier.of(playerId),
+                    playerId,
+                    followerId,
+                    followedAt);
+        }
+    }
+
+    /** Compte un défi lancé par le joueur et abouti à une partie, une fois par salle. */
+    @Command
+    record CountChallengeCommand(
+            @TargetAggregateIdentifier BadgeProgressIdentifier badgeProgressId,
+            PlayerIdentifier playerId,
+            RoomIdentifier roomId,
+            Instant completedAt
+    ) implements BadgeProgressCommand {
+
+        public static CountChallengeCommand of(PlayerIdentifier playerId,
+                                               RoomIdentifier roomId,
+                                               Instant completedAt) {
+            return new CountChallengeCommand(
+                    BadgeProgressIdentifier.of(playerId),
+                    playerId,
+                    roomId,
+                    completedAt);
         }
     }
 }
