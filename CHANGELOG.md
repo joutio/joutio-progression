@@ -1,3 +1,14 @@
+## [0.2.0](https://github.com/joutio/joutio-progression/compare/v0.1.1...v0.2.0) (2026-12-09)
+
+### ⚠ BREAKING CHANGES
+
+* **progression:** progression events, commands and served records change shape;
+RewardProgressAggregate, RewardGrantedEvent and RewardSource are removed.
+
+### Features
+
+* **progression:** count duels as facts with typed progression values (ADR 0004) ([e9d5f14](https://github.com/joutio/joutio-progression/commit/e9d5f14d1a821bb0b61d6d6a5085b1b25b4c6962))
+
 ## [0.1.1](https://github.com/joutio/joutio-progression/compare/v0.1.0...v0.1.1) (2026-12-08)
 
 ### Bug Fixes
