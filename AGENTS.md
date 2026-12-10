@@ -46,17 +46,16 @@ Règles :
 
 ## Read models et ressources
 
-Le `@QueryHandler` renvoie le record `@QueryModel` tel qu'il est stocké, puis la projection émet chaque fait en
-`EventEnvelope` (version = séquence de l'agrégat, -1 avant tout fait) ; une projection sans agrégat émet un événement de
-lecture à la version de sa ligne.
+Le `@QueryHandler` renvoie le record `@QueryModel` tel qu'il est stocké, puis la projection pousse le record entier à
+chaque changement (version = séquence de l'agrégat, -1 avant tout fait ; version de la ligne sans agrégat).
 
 | Projection (groupe) | Table | Ressource |
 |---|---|---|
-| `TopicProgressProjection` | `topic_progress` | `topic-progress` (`joueur:sujet`) : `TopicProgress` (XP cumulée, duels), puis `TopicProgressEvent` |
-| `DuelProgressProjection` | `duel_progress` | `duel-progress` : `DuelProgress` (Elo, meilleur Elo, duels classés, bilan, `winStreak`, meilleur score), puis `DuelProgressEvent` |
-| `BadgeProgressProjection` | `badge_progress` (JSON, `BadgeProgressJson`) | `badge-progress` : `BadgeProgress` (compteurs, badges acquis), puis `BadgeProgressEvent` |
-| `GameRewardProjection` (rejouable) | `game_reward` | `game-reward` (`joueur:partie`) : `GameReward` (XP, bonus, Elo après, variation, classé, badges), `null` tant que rien n'est compté, puis `GameRewardUpdatedEvent` |
-| `PlayerRewardsProjection` (rejouable) | `player_reward` | `rewards` : `PlayerRewards` (tirées de `BadgeEarnedEvent` ; le catalogue est dans `@joutio/client`), puis `PlayerRewardsUpdatedEvent` |
+| `TopicProgressProjection` | `topic_progress` | `topic-progress` (`joueur:sujet`) : `TopicProgress` (XP cumulée, duels) |
+| `DuelProgressProjection` | `duel_progress` | `duel-progress` : `DuelProgress` (Elo, meilleur Elo, duels classés, bilan, `winStreak`, meilleur score) |
+| `BadgeProgressProjection` | `badge_progress` (JSON, `BadgeProgressJson`) | `badge-progress` : `BadgeProgress` (compteurs, badges acquis) |
+| `GameRewardProjection` (rejouable) | `game_reward` | `game-reward` (`joueur:partie`) : `GameReward` (XP, bonus, Elo après, variation, classé, badges), `null` tant que rien n'est compté |
+| `PlayerRewardsProjection` (rejouable) | `player_reward` | `rewards` : `PlayerRewards` (tirées de `BadgeEarnedEvent` ; le catalogue est dans `@joutio/client`) |
 | `UnlockProjection` (rejouable) | `title_unlock`, `badge_unlock` | titres et badges datés (date la plus ancienne) ; Fer à tout duel du sujet |
 | `ActivityProjection` | `progression_activity*` | calendrier et série de jours joués (duels humains, sur `GameEndedEvent`) |
 
@@ -72,7 +71,7 @@ lecture à la version de sa ligne.
 ## Contrats consommés
 
 `joutio-identity-domain`, `joutio-game-domain`, `joutio-player-domain` (suivis), `joutio-matchmaking-domain` (défis).
-Aucune requête sortante à l'exécution. Consommateurs : le BFF (ressources, `AchievementPublisher`) et leaderboard
+Aucune requête sortante à l'exécution. Consommateurs : le BFF (ressources) et leaderboard
 (`TopicXpAwardedEvent` : l'XP gagnée, la somme est à lui).
 
 ## Commandes

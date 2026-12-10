@@ -34,7 +34,7 @@ class PlayerRewardsProjectionTest {
     void aBadgeThatUnlocksAReward_grantsIt_andEmitsTheRewards() {
         when(rewards.find(PLAYER)).thenReturn(Optional.empty());
 
-        projection.on(earned(Badge.ASSIDUITY_BRONZE), AT);
+        projection.on(earned(Badge.ASSIDUITY_BRONZE));
 
         PlayerRewards granted = new PlayerRewards(
                 PLAYER,
@@ -52,7 +52,7 @@ class PlayerRewardsProjectionTest {
                 0);
         when(rewards.find(PLAYER)).thenReturn(Optional.of(granted));
 
-        projection.on(earned(Badge.ASSIDUITY_BRONZE), AT);
+        projection.on(earned(Badge.ASSIDUITY_BRONZE));
 
         verify(rewards, never()).save(any());
         verifyNoInteractions(emitter);
@@ -62,7 +62,7 @@ class PlayerRewardsProjectionTest {
     void aBadgeWithoutReward_changesNothing() {
         when(rewards.find(PLAYER)).thenReturn(Optional.empty());
 
-        projection.on(earned(Badge.FIRST_WIN), AT);
+        projection.on(earned(Badge.FIRST_WIN));
 
         verify(rewards, never()).save(any());
         verifyNoInteractions(emitter);

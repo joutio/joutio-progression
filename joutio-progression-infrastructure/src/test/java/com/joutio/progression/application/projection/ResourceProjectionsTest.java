@@ -5,7 +5,6 @@ import com.joutio.progression.domain.model.EloRating;
 import com.joutio.progression.domain.model.GameScore;
 import com.joutio.progression.domain.model.Xp;
 
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.progression.domain.event.DuelProgressEvent;
 import com.joutio.progression.domain.event.TopicProgressEvent;
 import com.joutio.progression.domain.identifier.GameIdentifier;
@@ -43,22 +42,20 @@ class ResourceProjectionsTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void topicProgress_appliesTheFact_andEmitsIt() {
+    void topicProgress_appliesTheFact_andPushesTheProgress() {
         TopicProgressRepositoryPort topics = mock(TopicProgressRepositoryPort.class);
         when(topics.find(PLAYER, TOPIC)).thenReturn(Optional.empty());
         TopicProgressEvent.TopicXpAwardedEvent event =
                 new TopicProgressEvent.TopicXpAwardedEvent(PLAYER, TOPIC, GAME, new Xp(150), new Xp(50), AT);
 
-        new TopicProgressProjection(topics, emitter).on(event, 0, AT);
+        new TopicProgressProjection(topics, emitter).on(event, 0);
 
         verify(topics).save(new TopicProgress(PLAYER, TOPIC, new Xp(150), 1, 0));
         ArgumentCaptor<Predicate<ProgressionQuery.GetTopicProgressQuery>> filter =
                 ArgumentCaptor.forClass(Predicate.class);
-        ArgumentCaptor<EventEnvelope> envelope = ArgumentCaptor.forClass(EventEnvelope.class);
-        verify(emitter).emit(eq(ProgressionQuery.GetTopicProgressQuery.class), filter.capture(), envelope.capture());
+        verify(emitter).emit(eq(ProgressionQuery.GetTopicProgressQuery.class), filter.capture(),
+                eq(new TopicProgress(PLAYER, TOPIC, new Xp(150), 1, 0)));
         assertThat(filter.getValue().test(new ProgressionQuery.GetTopicProgressQuery(PLAYER, TOPIC))).isTrue();
-        assertThat(envelope.getValue().aggregateId()).isEqualTo("u1:t1");
-        assertThat(envelope.getValue().payload()).isSameAs(event);
     }
 
     @Test
@@ -77,7 +74,7 @@ class ResourceProjectionsTest {
                 new EloChange(10),
                 true,
                 LocalDate.of(2026, 12, 1),
-                AT), AT);
+                AT));
 
         verify(rewards).save(new GameReward(GAME, PLAYER, new Xp(150), new Xp(50), new EloRating(210), new EloChange(10), true, List.of(), 1));
     }

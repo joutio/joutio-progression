@@ -1,6 +1,5 @@
 package com.joutio.progression.application.projection;
 
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.progression.domain.event.BadgeProgressEvent;
 import com.joutio.progression.domain.event.DuelProgressEvent;
 import com.joutio.progression.domain.event.TopicProgressEvent;
@@ -8,16 +7,13 @@ import com.joutio.progression.domain.identifier.GameIdentifier;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.port.out.GameRewardRepositoryPort;
 import com.joutio.progression.domain.query.GameReward;
-import com.joutio.progression.domain.query.GameRewardEvent;
 import com.joutio.progression.domain.query.ProgressionQuery;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.eventhandling.ResetHandler;
-import org.axonframework.eventhandling.Timestamp;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.Instant;
 import java.util.function.UnaryOperator;
 
 /**
@@ -38,21 +34,21 @@ public class GameRewardProjection {
 
     @EventHandler
     @Transactional
-    public void on(TopicProgressEvent.TopicXpAwardedEvent event, @Timestamp Instant at) {
-        update(event.playerId(), event.gameId(), reward -> reward.with(event), at);
+    public void on(TopicProgressEvent.TopicXpAwardedEvent event) {
+        update(event.playerId(), event.gameId(), reward -> reward.with(event));
     }
 
     @EventHandler
     @Transactional
-    public void on(DuelProgressEvent.DuelRecordedEvent event, @Timestamp Instant at) {
-        update(event.playerId(), event.gameId(), reward -> reward.with(event), at);
+    public void on(DuelProgressEvent.DuelRecordedEvent event) {
+        update(event.playerId(), event.gameId(), reward -> reward.with(event));
     }
 
     @EventHandler
     @Transactional
-    public void on(BadgeProgressEvent.BadgeEarnedEvent event, @Timestamp Instant at) {
+    public void on(BadgeProgressEvent.BadgeEarnedEvent event) {
         if (event.gameId() != null) {
-            update(event.playerId(), event.gameId(), reward -> reward.with(event), at);
+            update(event.playerId(), event.gameId(), reward -> reward.with(event));
         }
     }
 
@@ -64,19 +60,13 @@ public class GameRewardProjection {
 
     private void update(PlayerIdentifier playerId,
                         GameIdentifier gameId,
-                        UnaryOperator<GameReward> change,
-                        Instant at) {
+                        UnaryOperator<GameReward> change) {
         GameReward current = gameRewards.find(playerId, gameId)
                 .orElseGet(() -> GameReward.empty(playerId, gameId));
         GameReward updated = change.apply(current);
         gameRewards.save(updated);
-        EventEnvelope envelope = EventEnvelope.of(
-                playerId.value() + ":" + gameId.value(),
-                updated.version(),
-                at,
-                new GameRewardEvent.GameRewardUpdatedEvent(updated));
         emitter.emit(ProgressionQuery.GetGameRewardQuery.class,
                 query -> query.playerId().equals(playerId) && query.gameId().equals(gameId),
-                envelope);
+                updated);
     }
 }

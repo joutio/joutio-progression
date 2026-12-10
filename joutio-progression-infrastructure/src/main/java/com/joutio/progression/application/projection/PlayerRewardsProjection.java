@@ -1,20 +1,16 @@
 package com.joutio.progression.application.projection;
 
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.progression.domain.event.BadgeProgressEvent;
 import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.query.PlayerRewards;
-import com.joutio.progression.domain.query.PlayerRewardsEvent;
 import com.joutio.progression.domain.query.RewardQuery;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.eventhandling.ResetHandler;
-import org.axonframework.eventhandling.Timestamp;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -35,7 +31,7 @@ public class PlayerRewardsProjection {
 
     @EventHandler
     @Transactional
-    public void on(BadgeProgressEvent.BadgeEarnedEvent event, @Timestamp Instant at) {
+    public void on(BadgeProgressEvent.BadgeEarnedEvent event) {
         PlayerRewards current = rewards.find(event.playerId())
                 .orElseGet(() -> PlayerRewards.initial(event.playerId()));
         Optional<PlayerRewards> updated = current.afterBadge(event.badge(), event.earnedAt());
@@ -44,14 +40,9 @@ public class PlayerRewardsProjection {
         }
         PlayerRewards next = updated.get();
         rewards.save(next);
-        EventEnvelope envelope = EventEnvelope.of(
-                event.playerId().value(),
-                next.version(),
-                at,
-                new PlayerRewardsEvent.PlayerRewardsUpdatedEvent(next));
         emitter.emit(RewardQuery.GetRewardsQuery.class,
                 query -> query.playerId().equals(event.playerId()),
-                envelope);
+                next);
     }
 
     @ResetHandler
