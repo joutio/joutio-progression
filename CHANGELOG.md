@@ -1,3 +1,13 @@
+## [0.3.0](https://github.com/joutio/joutio-progression/compare/v0.2.0...v0.3.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* **progression:** live query updates carry the query record; the read-only event types are removed.
+
+### Features
+
+* **progression:** emit the whole progression values to their live queries ([44a4006](https://github.com/joutio/joutio-progression/commit/44a400694344ca8c30870329a4f65afbfda20ca3))
+
 ## [0.2.0](https://github.com/joutio/joutio-progression/compare/v0.1.1...v0.2.0) (2026-12-09)
 
 ### ⚠ BREAKING CHANGES
