@@ -1,4 +1,4 @@
-package com.joutio.progression.domain.aggregate;
+package com.joutio.progression.application.aggregate;
 
 import com.joutio.progression.domain.command.TopicProgressCommand;
 import com.joutio.progression.domain.event.TopicProgressEvent;
@@ -28,10 +28,39 @@ class TopicProgressAggregateTest {
             new AggregateTestFixture<>(TopicProgressAggregate.class);
 
     @Test
-    void aWin_awardsTheScoreAndTheVictoryBonus() {
+    void theFirstDuel_awardsItsXp_andReachesIron() {
         fixture.givenNoPriorActivity()
                 .when(award("g1", 100, DuelOutcome.WIN))
+                .expectEvents(
+                        awarded("g1", 150, 50),
+                        reached("g1", MasteryTier.FER));
+    }
+
+    @Test
+    void aFirstDuel_withoutPoints_stillReachesIron() {
+        fixture.givenNoPriorActivity()
+                .when(award("g1", 0, DuelOutcome.LOSS))
+                .expectEvents(
+                        awarded("g1", 0, 0),
+                        reached("g1", MasteryTier.FER));
+    }
+
+    @Test
+    void aLaterDuel_withinItsTier_reachesNothing() {
+        fixture.given(awarded("g0", 100, 0))
+                .when(award("g1", 100, DuelOutcome.WIN))
                 .expectEvents(awarded("g1", 150, 50));
+    }
+
+    @Test
+    void aFirstDuel_crossingBronze_reachesIronThenBronze() {
+        int gain = MasteryTier.BRONZE.xpThreshold();
+        fixture.givenNoPriorActivity()
+                .when(award("g1", gain, DuelOutcome.LOSS))
+                .expectEvents(
+                        awarded("g1", gain, 0),
+                        reached("g1", MasteryTier.FER),
+                        reached("g1", MasteryTier.BRONZE));
     }
 
     @Test
@@ -49,8 +78,12 @@ class TopicProgressAggregateTest {
                 .when(award("g1", gain, DuelOutcome.LOSS))
                 .expectEvents(
                         awarded("g1", gain, 0),
-                        new TopicProgressEvent.MasteryTierReachedEvent(PLAYER, TOPIC, MasteryTier.BRONZE, AT),
-                        new TopicProgressEvent.MasteryTierReachedEvent(PLAYER, TOPIC, MasteryTier.ARGENT, AT));
+                        reached("g1", MasteryTier.BRONZE),
+                        reached("g1", MasteryTier.ARGENT));
+    }
+
+    private static TopicProgressEvent.MasteryTierReachedEvent reached(String gameId, MasteryTier tier) {
+        return new TopicProgressEvent.MasteryTierReachedEvent(PLAYER, TOPIC, new GameIdentifier(gameId), tier, AT);
     }
 
     private static TopicProgressCommand.AwardTopicXpCommand award(String gameId, int score, DuelOutcome outcome) {

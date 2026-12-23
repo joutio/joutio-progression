@@ -1,11 +1,11 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
+import com.joutio.progression.application.port.out.GameRewardRepositoryPort;
 import com.joutio.progression.domain.identifier.GameIdentifier;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.model.EloChange;
 import com.joutio.progression.domain.model.EloRating;
 import com.joutio.progression.domain.model.Xp;
-import com.joutio.progression.domain.port.out.GameRewardRepositoryPort;
 import com.joutio.progression.domain.query.GameReward;
 import com.joutio.progression.domain.query.GameXp;
 import com.joutio.progression.infrastructure.out.persistence.entity.GameRewardJpaEntity;
@@ -15,6 +15,7 @@ import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -41,6 +42,8 @@ public class GameRewardRepositoryAdapter implements GameRewardRepositoryPort {
         entity.setRatingChange(reward.ratingChange().value());
         entity.setRated(reward.rated());
         entity.setBadges(reward.badges());
+        entity.setMasteryTiers(reward.masteryTiers());
+        entity.setStreakDay(reward.streakDay());
         entity.setVersion(reward.version());
         gameRewards.save(entity);
     }
@@ -91,6 +94,8 @@ public class GameRewardRepositoryAdapter implements GameRewardRepositoryPort {
                 new EloChange(entity.getRatingChange()),
                 entity.isRated(),
                 entity.getBadges(),
+                entity.getMasteryTiers(),
+                entity.getStreakDay(),
                 entity.getVersion());
     }
 

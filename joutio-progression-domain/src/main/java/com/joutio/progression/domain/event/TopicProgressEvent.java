@@ -26,10 +26,14 @@ public sealed interface TopicProgressEvent extends DomainEvent {
     ) implements TopicProgressEvent {
     }
 
-    /** Un palier de maîtrise franchi, au-delà du Fer ; un duel qui en franchit plusieurs les annonce tous, dans l'ordre. */
+    /**
+     * Un palier de maîtrise atteint par le duel {@code gameId} : le Fer au premier duel du sujet, puis chaque palier
+     * franchi ; un duel qui en atteint plusieurs les annonce tous, dans l'ordre.
+     */
     record MasteryTierReachedEvent(
             PlayerIdentifier playerId,
             TopicIdentifier topicId,
+            GameIdentifier gameId,
             MasteryTier tier,
             Instant reachedAt
     ) implements TopicProgressEvent {

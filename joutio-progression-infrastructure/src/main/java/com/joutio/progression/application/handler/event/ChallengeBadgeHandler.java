@@ -26,7 +26,7 @@ public class ChallengeBadgeHandler {
 
     @EventHandler
     public void on(RoomEvent.RoomCompletedEvent event) {
-        boolean challenge = event.origin().requiresAcceptance();
+        boolean challenge = event.origin().fromChallenge();
         if (!challenge || JoutioConstants.SYSTEM_USER_ID.equals(event.initiatorId().value())) {
             return;
         }

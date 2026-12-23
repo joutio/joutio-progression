@@ -1,16 +1,16 @@
 package com.joutio.progression.application.handler.query;
 
+import com.joutio.progression.application.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
-import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.query.PlayerRewards;
 import com.joutio.progression.domain.query.RewardQuery;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class RewardQueryHandlerTest {
 

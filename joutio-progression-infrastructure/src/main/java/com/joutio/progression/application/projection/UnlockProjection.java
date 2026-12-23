@@ -1,14 +1,15 @@
 package com.joutio.progression.application.projection;
 
+import com.joutio.progression.application.port.out.UnlockRepositoryPort;
 import com.joutio.progression.domain.event.BadgeProgressEvent;
 import com.joutio.progression.domain.event.TopicProgressEvent;
-import com.joutio.progression.domain.model.MasteryTier;
-import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
 import com.joutio.progression.domain.query.BadgeUnlock;
 import com.joutio.progression.domain.query.TitleUnlock;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.eventhandling.ResetHandler;
+import com.joutio.progression.domain.query.ProgressionQuery.WatchTitlesQuery;
+import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,22 +22,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class UnlockProjection {
 
     private final UnlockRepositoryPort unlocks;
+    private final QueryUpdateEmitter emitter;
 
-    public UnlockProjection(UnlockRepositoryPort unlocks) {
+    public UnlockProjection(UnlockRepositoryPort unlocks, QueryUpdateEmitter emitter) {
         this.unlocks = unlocks;
+        this.emitter = emitter;
     }
 
-    /** Titre Fer : tout duel entre humains terminé dans le sujet (abandon compris). */
-    @EventHandler
-    @Transactional
-    public void on(TopicProgressEvent.TopicXpAwardedEvent event) {
-        unlocks.saveTitle(new TitleUnlock(event.playerId(), event.topicId(), MasteryTier.FER, event.awardedAt()));
-    }
-
+    /** Le titre est daté, puis poussé à la veille des titres de son joueur. */
     @EventHandler
     @Transactional
     public void on(TopicProgressEvent.MasteryTierReachedEvent event) {
-        unlocks.saveTitle(new TitleUnlock(event.playerId(), event.topicId(), event.tier(), event.reachedAt()));
+        TitleUnlock unlock = new TitleUnlock(event.playerId(), event.topicId(), event.tier(), event.reachedAt());
+        unlocks.saveTitle(unlock);
+        emitter.emit(WatchTitlesQuery.class, query -> query.playerId().equals(event.playerId()), unlock);
     }
 
     @EventHandler

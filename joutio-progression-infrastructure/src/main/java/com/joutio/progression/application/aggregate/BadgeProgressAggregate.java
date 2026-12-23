@@ -1,4 +1,4 @@
-package com.joutio.progression.domain.aggregate;
+package com.joutio.progression.application.aggregate;
 
 import com.joutio.progression.domain.command.BadgeProgressCommand;
 import com.joutio.progression.domain.event.BadgeProgressEvent;
@@ -11,6 +11,7 @@ import com.joutio.progression.domain.model.BadgeCounters;
 import com.joutio.progression.domain.model.BadgeRules;
 import com.joutio.progression.domain.model.CountedOnce;
 import com.joutio.progression.domain.model.EarnedBadges;
+import com.joutio.progression.domain.model.RewardRules;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
 import org.axonframework.modelling.command.AggregateCreationPolicy;
@@ -20,6 +21,7 @@ import org.axonframework.modelling.command.CreationPolicy;
 import org.axonframework.spring.stereotype.Aggregate;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.List;
 
@@ -54,12 +56,17 @@ public class BadgeProgressAggregate implements AggregateRoot<BadgeProgressAggreg
         }
         BadgeCounters counted = counters.afterDuel(command.topicId(), command.performance(), command.day());
         List<Badge> newlyEarned = BadgeRules.newlyEarned(counted, command.performance(), earned);
+        Integer openedStreakDay = null;
+        if (counters.dayStreak().opens(command.day())) {
+            openedStreakDay = counted.dayStreak().currentStreak();
+        }
         AggregateLifecycle.apply(new BadgeProgressEvent.DuelCountedEvent(
                 command.playerId(),
                 command.gameId(),
                 command.topicId(),
                 command.performance(),
                 command.day(),
+                openedStreakDay,
                 command.endedAt()));
         earn(command.playerId(), newlyEarned, command.gameId(), command.endedAt());
     }
@@ -130,6 +137,8 @@ public class BadgeProgressAggregate implements AggregateRoot<BadgeProgressAggreg
                     badge,
                     gameId,
                     earnedAt));
+            RewardRules.forBadge(badge).ifPresent(reward -> AggregateLifecycle.apply(
+                    new BadgeProgressEvent.RewardUnlockedEvent(playerId, reward, earnedAt)));
         }
     }
 }

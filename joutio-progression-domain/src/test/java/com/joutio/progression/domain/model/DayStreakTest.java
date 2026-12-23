@@ -31,4 +31,12 @@ class DayStreakTest {
         assertEquals(0, streak.currentAt(DAY.plusDays(2)));
         assertEquals(0, DayStreak.none().currentAt(DAY));
     }
+
+    @Test
+    void aDayNotYetCounted_opensADayOfTheStreak() {
+        DayStreak streak = DayStreak.none().after(DAY);
+
+        assertEquals(true, streak.opens(DAY.plusDays(1)));
+        assertEquals(false, streak.opens(DAY));
+    }
 }

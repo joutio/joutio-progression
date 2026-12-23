@@ -2,21 +2,22 @@ package com.joutio.progression.application.handler.event;
 
 import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
 import com.joutio.identity.domain.event.UserEvent;
+import com.joutio.progression.application.port.out.ActivityRepositoryPort;
+import com.joutio.progression.application.port.out.BadgeProgressRepositoryPort;
+import com.joutio.progression.application.port.out.DuelProgressRepositoryPort;
+import com.joutio.progression.application.port.out.GameRewardRepositoryPort;
+import com.joutio.progression.application.port.out.PlayerRewardRepositoryPort;
+import com.joutio.progression.application.port.out.TopicProgressRepositoryPort;
+import com.joutio.progression.application.port.out.UnlockRepositoryPort;
 import com.joutio.progression.domain.identifier.BadgeProgressIdentifier;
 import com.joutio.progression.domain.identifier.DuelProgressIdentifier;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.identifier.TopicProgressIdentifier;
-import com.joutio.progression.domain.port.out.ActivityRepositoryPort;
-import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.GameRewardRepositoryPort;
-import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
-import com.joutio.progression.domain.port.out.TopicProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.ArrayList;
 import java.util.List;
 

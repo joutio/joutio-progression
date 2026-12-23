@@ -1,24 +1,24 @@
 package com.joutio.progression.application.handler.event;
 
-import com.joutio.progression.domain.model.Xp;
-
 import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
 import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.progression.application.port.out.ActivityRepositoryPort;
+import com.joutio.progression.application.port.out.BadgeProgressRepositoryPort;
+import com.joutio.progression.application.port.out.DuelProgressRepositoryPort;
+import com.joutio.progression.application.port.out.GameRewardRepositoryPort;
+import com.joutio.progression.application.port.out.PlayerRewardRepositoryPort;
+import com.joutio.progression.application.port.out.TopicProgressRepositoryPort;
+import com.joutio.progression.application.port.out.UnlockRepositoryPort;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.identifier.TopicIdentifier;
-import com.joutio.progression.domain.port.out.ActivityRepositoryPort;
-import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.GameRewardRepositoryPort;
-import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
-import com.joutio.progression.domain.port.out.TopicProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
+import com.joutio.progression.domain.model.Xp;
 import com.joutio.progression.domain.query.TopicProgress;
+import org.junit.jupiter.api.Test;
+
 import java.time.Instant;
 import java.util.List;
-import org.junit.jupiter.api.Test;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;

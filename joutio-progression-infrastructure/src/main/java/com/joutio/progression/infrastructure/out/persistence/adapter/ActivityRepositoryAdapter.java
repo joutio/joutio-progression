@@ -1,9 +1,9 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
+import com.joutio.progression.application.port.out.ActivityRepositoryPort;
 import com.joutio.progression.domain.identifier.GameIdentifier;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.model.DayStreak;
-import com.joutio.progression.domain.port.out.ActivityRepositoryPort;
 import com.joutio.progression.domain.query.ActivityDay;
 import com.joutio.progression.infrastructure.out.persistence.entity.ActivityDayGameJpaEntity;
 import com.joutio.progression.infrastructure.out.persistence.entity.ActivityDayGameKey;
@@ -15,6 +15,7 @@ import com.joutio.progression.infrastructure.out.persistence.repository.Activity
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;

@@ -1,8 +1,9 @@
-package com.joutio.progression.domain.port.out;
+package com.joutio.progression.application.port.out;
 
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.query.BadgeProgress;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
+
 import java.util.Optional;
 
 /** Read model des compteurs et badges. */

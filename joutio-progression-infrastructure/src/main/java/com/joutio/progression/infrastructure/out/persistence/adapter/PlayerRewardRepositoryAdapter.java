@@ -1,7 +1,7 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
+import com.joutio.progression.application.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
-import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.query.PlayerRewards;
 import com.joutio.progression.domain.query.RewardGrant;
 import com.joutio.progression.infrastructure.out.persistence.entity.PlayerRewardJpaEntity;
@@ -9,6 +9,7 @@ import com.joutio.progression.infrastructure.out.persistence.repository.PlayerRe
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.Optional;
 

@@ -1,13 +1,14 @@
 package com.joutio.progression.application.service;
 
+import com.joutio.progression.application.port.in.GetActivityUseCase;
+import com.joutio.progression.application.port.out.ActivityRepositoryPort;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.model.DayStreak;
-import com.joutio.progression.domain.port.in.GetActivityUseCase;
-import com.joutio.progression.domain.port.out.ActivityRepositoryPort;
 import com.joutio.progression.domain.query.Activity;
 import com.joutio.progression.domain.query.ActivityDay;
 import org.jmolecules.ddd.annotation.Service;
 import org.springframework.stereotype.Component;
+
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;

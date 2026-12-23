@@ -1,6 +1,6 @@
 package com.joutio.progression.application.handler.query;
 
-import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
+import com.joutio.progression.application.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.query.PlayerRewards;
 import com.joutio.progression.domain.query.RewardQuery;
 import org.axonframework.queryhandling.QueryHandler;

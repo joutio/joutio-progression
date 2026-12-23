@@ -1,8 +1,9 @@
-package com.joutio.progression.domain.port.out;
+package com.joutio.progression.application.port.out;
 
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.query.DuelProgress;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

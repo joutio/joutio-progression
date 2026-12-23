@@ -1,6 +1,7 @@
 package com.joutio.progression.infrastructure.out.persistence.entity;
 
 import com.joutio.progression.domain.model.Badge;
+import com.joutio.progression.domain.model.MasteryTier;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -46,6 +47,13 @@ public class GameRewardJpaEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "badges", nullable = false)
     private List<Badge> badges;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "mastery_tiers", nullable = false)
+    private List<MasteryTier> masteryTiers;
+
+    @Column(name = "streak_day")
+    private Integer streakDay;
 
     @Column(name = "version", nullable = false)
     private long version;

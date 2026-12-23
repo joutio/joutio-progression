@@ -1,4 +1,4 @@
-package com.joutio.progression.domain.aggregate;
+package com.joutio.progression.application.aggregate;
 
 import com.joutio.progression.domain.command.TopicProgressCommand;
 import com.joutio.progression.domain.event.TopicProgressEvent;
@@ -17,9 +17,11 @@ import org.axonframework.modelling.command.CreationPolicy;
 import org.axonframework.spring.stereotype.Aggregate;
 import org.jmolecules.ddd.types.AggregateRoot;
 
+import java.util.List;
+
 /**
  * La progression d'un joueur dans un sujet : chaque duel entre humains y compte une fois, et chaque palier de maîtrise
- * franchi au-delà du Fer est annoncé. Le Fer s'obtient au premier duel (projection des déblocages), jamais ici.
+ * atteint est annoncé, dans l'ordre : le Fer au premier duel du sujet, puis chaque palier franchi.
  */
 @Aggregate
 public class TopicProgressAggregate implements AggregateRoot<TopicProgressAggregate, TopicProgressIdentifier> {
@@ -45,8 +47,7 @@ public class TopicProgressAggregate implements AggregateRoot<TopicProgressAggreg
         }
         DuelPerformance performance = command.performance();
         Xp gameXp = performance.xp();
-        MasteryTier tierBefore = MasteryTier.tierFor(xp);
-        MasteryTier tierAfter = MasteryTier.tierFor(xp.plus(gameXp));
+        List<MasteryTier> reached = MasteryTier.reachedBy(xp, xp.plus(gameXp), awardedGames.empty());
         AggregateLifecycle.apply(new TopicProgressEvent.TopicXpAwardedEvent(
                 command.playerId(),
                 command.topicId(),
@@ -54,12 +55,12 @@ public class TopicProgressAggregate implements AggregateRoot<TopicProgressAggreg
                 gameXp,
                 performance.victoryBonus(),
                 command.endedAt()));
-        MasteryTier[] tiers = MasteryTier.values();
-        for (int ordinal = tierBefore.ordinal() + 1; ordinal <= tierAfter.ordinal(); ordinal++) {
+        for (MasteryTier tier : reached) {
             AggregateLifecycle.apply(new TopicProgressEvent.MasteryTierReachedEvent(
                     command.playerId(),
                     command.topicId(),
-                    tiers[ordinal],
+                    command.gameId(),
+                    tier,
                     command.endedAt()));
         }
     }

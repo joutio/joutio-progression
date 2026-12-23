@@ -1,4 +1,4 @@
-package com.joutio.progression.domain.aggregate;
+package com.joutio.progression.application.aggregate;
 
 import com.joutio.progression.domain.command.DuelProgressCommand;
 import com.joutio.progression.domain.event.DuelProgressEvent;
@@ -7,9 +7,9 @@ import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.model.AnswerCount;
 import com.joutio.progression.domain.model.DuelOutcome;
 import com.joutio.progression.domain.model.DuelPerformance;
-import com.joutio.progression.domain.model.GameScore;
 import com.joutio.progression.domain.model.EloChange;
 import com.joutio.progression.domain.model.EloRating;
+import com.joutio.progression.domain.model.GameScore;
 import org.axonframework.test.aggregate.AggregateTestFixture;
 import org.junit.jupiter.api.Test;
 

@@ -1,15 +1,15 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
+import com.joutio.progression.application.port.out.BadgeProgressRepositoryPort;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.identifier.TopicIdentifier;
+import com.joutio.progression.domain.model.AnswerCount;
 import com.joutio.progression.domain.model.BadgeCounters;
 import com.joutio.progression.domain.model.DayStreak;
-import com.joutio.progression.domain.model.TopicXpTally;
-import com.joutio.progression.domain.model.AnswerCount;
 import com.joutio.progression.domain.model.EarnedBadges;
+import com.joutio.progression.domain.model.TopicXpTally;
 import com.joutio.progression.domain.model.WinStreak;
 import com.joutio.progression.domain.model.Xp;
-import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
 import com.joutio.progression.domain.query.BadgeProgress;
 import com.joutio.progression.infrastructure.out.persistence.entity.BadgeProgressJpaEntity;
 import com.joutio.progression.infrastructure.out.persistence.entity.BadgeProgressJson;
@@ -17,6 +17,7 @@ import com.joutio.progression.infrastructure.out.persistence.repository.BadgePro
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;

@@ -1,4 +1,4 @@
-package com.joutio.progression.domain.aggregate;
+package com.joutio.progression.application.aggregate;
 
 import com.joutio.progression.domain.command.DuelProgressCommand;
 import com.joutio.progression.domain.event.DuelProgressEvent;

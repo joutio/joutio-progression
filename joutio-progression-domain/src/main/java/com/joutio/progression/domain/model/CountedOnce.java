@@ -16,6 +16,11 @@ public record CountedOnce<I extends Identifier>(Set<I> identifiers) implements V
         return new CountedOnce<>(Set.of());
     }
 
+    /** Rien n'est encore compté. */
+    public boolean empty() {
+        return identifiers.isEmpty();
+    }
+
     public boolean contains(I identifier) {
         return identifiers.contains(identifier);
     }

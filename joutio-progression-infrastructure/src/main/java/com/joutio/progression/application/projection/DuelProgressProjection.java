@@ -1,7 +1,7 @@
 package com.joutio.progression.application.projection;
 
+import com.joutio.progression.application.port.out.DuelProgressRepositoryPort;
 import com.joutio.progression.domain.event.DuelProgressEvent;
-import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
 import com.joutio.progression.domain.query.DuelProgress;
 import com.joutio.progression.domain.query.ProgressionQuery;
 import org.axonframework.config.ProcessingGroup;

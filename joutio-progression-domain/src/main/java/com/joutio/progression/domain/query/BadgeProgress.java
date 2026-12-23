@@ -31,6 +31,8 @@ public record BadgeProgress(PlayerIdentifier playerId, BadgeCounters counters, E
                     new BadgeProgress(playerId, counters.afterChallenge(), badges, sequence);
             case BadgeProgressEvent.BadgeEarnedEvent earned ->
                     new BadgeProgress(playerId, counters, badges.with(earned.badge()), sequence);
+            case BadgeProgressEvent.RewardUnlockedEvent ignored ->
+                    new BadgeProgress(playerId, counters, badges, sequence);
         };
     }
 }

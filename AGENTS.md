@@ -17,9 +17,9 @@ handler (ni XP, ni Elo, ni badge, ni `GameReward`).
 
 | Racine (id) | État (invariants) | Commandes → faits |
 |---|---|---|
-| `TopicProgressAggregate` (`topic-progress:<joueur>:<sujet>`) | `Xp` du sujet, parties comptées | `AwardTopicXpCommand` → `TopicXpAwardedEvent(gameId, xp, victoryBonus)`, puis `MasteryTierReachedEvent` par palier franchi au-delà du Fer, dans l'ordre |
+| `TopicProgressAggregate` (`topic-progress:<joueur>:<sujet>`) | `Xp` du sujet, parties comptées | `AwardTopicXpCommand` → `TopicXpAwardedEvent(gameId, xp, victoryBonus)`, puis `MasteryTierReachedEvent(gameId, tier)` par palier atteint, dans l'ordre (`MasteryTier.reachedBy`) : le Fer au premier duel du sujet (abandon compris), puis chaque palier franchi |
 | `DuelProgressAggregate` (`duel-progress:<joueur>`) | `EloRating`, duels classés par adversaire et par jour (`DailyRatedDuels`), parties comptées | `RecordDuelCommand` → `DuelRecordedEvent(gameId, opponentId, outcome, score, ratingBefore, ratingChange, rated, day)` |
-| `BadgeProgressAggregate` (`badge-progress:<joueur>`) | `BadgeCounters`, `EarnedBadges`, parties, suiveurs et salles comptés | `CountDuelCommand` → `DuelCountedEvent` ; `CountFollowerCommand` → `FollowerCountedEvent` ; `CountChallengeCommand` → `ChallengeCountedEvent` ; puis `BadgeEarnedEvent` par badge acquis (`gameId` nul hors duel) |
+| `BadgeProgressAggregate` (`badge-progress:<joueur>`) | `BadgeCounters`, `EarnedBadges`, parties, suiveurs et salles comptés | `CountDuelCommand` → `DuelCountedEvent` (`openedStreakDay` : la série de jours joués atteinte quand le duel ouvre son jour local, nulle sinon) ; `CountFollowerCommand` → `FollowerCountedEvent` ; `CountChallengeCommand` → `ChallengeCountedEvent` ; puis `BadgeEarnedEvent` par badge acquis (`gameId` nul hors duel), suivi de `RewardUnlockedEvent` quand le badge débloque une récompense |
 
 **Value objects** (`domain/model`), validés à leur construction (`ProgressionProblems`, sans id d'agrégat) :
 - `Xp`, `GameScore` (`PERFECT` = 160), `AnswerCount`, `EloRating` : jamais négatifs ; `EloChange` (signée) ;
@@ -33,7 +33,8 @@ Règles :
   2 duels classés contre le même adversaire le même jour local, le duel compte au bilan sans faire évoluer l'Elo.
 - Badges : `BadgeRules.newlyEarned`, générique par métrique (ajouter un palier au catalogue `Badge` l'active) ;
   exploits tirés du duel ; Maîtrise Fer dès le premier duel ; `COLLECTION` en cascade.
-- Récompenses : `RewardRules` (`ASSIDUITY_BRONZE` → `MICAH_AVATAR`).
+- Récompenses : `RewardRules` (`ASSIDUITY_BRONZE` → `MICAH_AVATAR` ; `unlockingBadge` donne le badge d'une récompense), appliquées par l'agrégat, qui émet
+  `RewardUnlockedEvent(playerId, reward, unlockedAt)` : player le recopie côté commande pour juger un style d'avatar.
 
 ## Flux
 
@@ -46,25 +47,32 @@ Règles :
 
 ## Read models et ressources
 
-Le `@QueryHandler` renvoie le record `@QueryModel` tel qu'il est stocké, puis la projection pousse le record entier à
-chaque changement (version = séquence de l'agrégat, -1 avant tout fait ; version de la ligne sans agrégat).
+Le `@QueryHandler` renvoie le record `@QueryModel` tel qu'il est stocké (version = séquence de l'agrégat, -1 avant
+tout fait ; version de la ligne sans agrégat). Une projection ne pousse le record entier qu'aux requêtes que le BFF
+écoute en abonnement : `GetDuelProgressQuery` et `GetBadgeProgressQuery` (canal du duel), et les veilles `Watch…` du
+fil ; les autres lectures sont ponctuelles.
 
 | Projection (groupe) | Table | Ressource |
 |---|---|---|
 | `TopicProgressProjection` | `topic_progress` | `topic-progress` (`joueur:sujet`) : `TopicProgress` (XP cumulée, duels) |
 | `DuelProgressProjection` | `duel_progress` | `duel-progress` : `DuelProgress` (Elo, meilleur Elo, duels classés, bilan, `winStreak`, meilleur score) |
 | `BadgeProgressProjection` | `badge_progress` (JSON, `BadgeProgressJson`) | `badge-progress` : `BadgeProgress` (compteurs, badges acquis) |
-| `GameRewardProjection` (rejouable) | `game_reward` | `game-reward` (`joueur:partie`) : `GameReward` (XP, bonus, Elo après, variation, classé, badges), `null` tant que rien n'est compté |
+| `GameRewardProjection` (rejouable) | `game_reward` | `GetGameRewardQuery` (`joueur`, `partie`, écran de résultat du BFF) : `GameReward` (XP, bonus, Elo après, variation, classé, badges, paliers atteints `masteryTiers` recopiés de `MasteryTierReachedEvent`, `streakDay` recopié de `DuelCountedEvent`), `null` tant que rien n'est compté |
 | `PlayerRewardsProjection` (rejouable) | `player_reward` | `rewards` : `PlayerRewards` (tirées de `BadgeEarnedEvent` ; le catalogue est dans `@joutio/client`) |
-| `UnlockProjection` (rejouable) | `title_unlock`, `badge_unlock` | titres et badges datés (date la plus ancienne) ; Fer à tout duel du sujet |
+| `UnlockProjection` (rejouable) | `title_unlock`, `badge_unlock` | titres (`MasteryTierReachedEvent`) et badges datés (date la plus ancienne) ; chaque titre poussé à `WatchTitlesQuery(playerId)`, veille du fil du BFF (aucune valeur initiale) |
 | `ActivityProjection` | `progression_activity*` | calendrier et série de jours joués (duels humains, sur `GameEndedEvent`) |
 
-- Le client compose l'écran de fin de duel : `game-reward` (le sien et celui de l'adversaire, pour son Elo),
-  `topic-progress` (palier), `duel-progress` (meilleur Elo).
-- Autres lectures : `GetTopicProgressionsQuery`, `GetGamesXpQuery`, `GetUnlocksQuery`, `GetTitlesQuery`,
-  `GetBadgeCollectionQuery`, `GetProgressionsByIdsQuery` (`List<DuelProgress>`), `ActivityQuery`.
-- Persistance : requêtes dérivées seulement (`DerivedQueriesTest`), schéma validé sur Postgres
-  (`ProgressionPersistenceTest`). Migration `V3` : read models vidés (l'event store repart de zéro).
+- Le BFF assemble l'écran de fin de duel : `GetGameRewardQuery` (la sienne et celle de l'adversaire, pour son Elo),
+  `GetTopicProgressQuery` (palier), `GetDuelProgressQuery` (meilleur Elo). `WatchGameRewardsQuery(playerId)`, veille
+  du fil du BFF : aucune valeur initiale, puis chaque `GameReward` du joueur qui change, et celle de son adversaire
+  quand son duel est compté (`DuelRecordedEvent.opponentId`), émis par `GameRewardProjection`.
+- Autres lectures : `SearchTopicProgressQuery(playerId, SearchRequest)` (sujets joués paginés, les plus joués
+  d'abord ; `TopicProgress.tier()` donne le palier), `SearchTitlesQuery(playerId, SearchRequest)` (titres à plat,
+  filtre `tier`, plus récents d'abord), `GetGamesXpQuery`, `GetBadgeCollectionQuery`,
+  `ActivityQuery` (`GetActivityQuery` sur une fenêtre de dates ; `WatchActivityQuery(playerId)`, veille du fil du
+  BFF : aucune valeur initiale, puis chaque `ActivityDay` changé du joueur, émis par `ActivityProjection`).
+- Persistance : requêtes dérivées (`DerivedQueriesTest`) et recherche du SDK sur `topic_progress` et `title_unlock`, schéma validé sur Postgres
+  (`ProgressionPersistenceTest`). Migration `V3` : read models vidés (l'event store repart de zéro). Migration `V4` : `game_reward.streak_day`. Migration `V5` : `game_reward.mastery_tiers`.
 - Suppression de compte : tables du joueur, agrégats `topic-progress:`, `duel-progress:`, `badge-progress:` effacés
   de l'event store.
 

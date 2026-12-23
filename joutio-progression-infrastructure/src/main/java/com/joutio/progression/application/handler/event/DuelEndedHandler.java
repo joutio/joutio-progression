@@ -2,6 +2,7 @@ package com.joutio.progression.application.handler.event;
 
 import com.joutio.game.domain.event.GameEvent;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
+import com.joutio.progression.application.port.out.DuelProgressRepositoryPort;
 import com.joutio.progression.domain.command.BadgeProgressCommand;
 import com.joutio.progression.domain.command.DuelProgressCommand;
 import com.joutio.progression.domain.command.TopicProgressCommand;
@@ -13,7 +14,6 @@ import com.joutio.progression.domain.model.DuelOutcome;
 import com.joutio.progression.domain.model.DuelPerformance;
 import com.joutio.progression.domain.model.EloRating;
 import com.joutio.progression.domain.model.GameScore;
-import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
 import com.joutio.progression.domain.query.DuelProgress;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.config.ProcessingGroup;

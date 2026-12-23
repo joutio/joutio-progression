@@ -1,10 +1,11 @@
-package com.joutio.progression.domain.port.out;
+package com.joutio.progression.application.port.out;
 
 import com.joutio.progression.domain.identifier.GameIdentifier;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.model.DayStreak;
 import com.joutio.progression.domain.query.ActivityDay;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;

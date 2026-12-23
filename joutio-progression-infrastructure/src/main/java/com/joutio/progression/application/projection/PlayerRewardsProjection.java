@@ -1,13 +1,11 @@
 package com.joutio.progression.application.projection;
 
+import com.joutio.progression.application.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.event.BadgeProgressEvent;
-import com.joutio.progression.domain.port.out.PlayerRewardRepositoryPort;
 import com.joutio.progression.domain.query.PlayerRewards;
-import com.joutio.progression.domain.query.RewardQuery;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.eventhandling.ResetHandler;
-import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,18 +13,16 @@ import java.util.Optional;
 
 /**
  * Les récompenses débloquées, tirées des badges acquis ({@code RewardRules}) ; une récompense ne se débloque qu'une
- * fois et ne se perd pas. La version est celle de la ligne ; chaque changement est émis à sa requête.
+ * fois et ne se perd pas. La version est celle de la ligne.
  */
 @Component
 @ProcessingGroup("player-rewards-projection")
 public class PlayerRewardsProjection {
 
     private final PlayerRewardRepositoryPort rewards;
-    private final QueryUpdateEmitter emitter;
 
-    public PlayerRewardsProjection(PlayerRewardRepositoryPort rewards, QueryUpdateEmitter emitter) {
+    public PlayerRewardsProjection(PlayerRewardRepositoryPort rewards) {
         this.rewards = rewards;
-        this.emitter = emitter;
     }
 
     @EventHandler
@@ -38,11 +34,7 @@ public class PlayerRewardsProjection {
         if (updated.isEmpty()) {
             return;
         }
-        PlayerRewards next = updated.get();
-        rewards.save(next);
-        emitter.emit(RewardQuery.GetRewardsQuery.class,
-                query -> query.playerId().equals(event.playerId()),
-                next);
+        rewards.save(updated.get());
     }
 
     @ResetHandler

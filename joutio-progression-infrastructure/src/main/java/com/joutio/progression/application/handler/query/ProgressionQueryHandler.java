@@ -1,24 +1,26 @@
 package com.joutio.progression.application.handler.query;
 
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.progression.application.port.out.BadgeProgressRepositoryPort;
+import com.joutio.progression.application.port.out.DuelProgressRepositoryPort;
+import com.joutio.progression.application.port.out.GameRewardRepositoryPort;
+import com.joutio.progression.application.port.out.TopicProgressRepositoryPort;
+import com.joutio.progression.application.port.out.UnlockRepositoryPort;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.model.TopicXpTally;
-import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.GameRewardRepositoryPort;
-import com.joutio.progression.domain.port.out.TopicProgressRepositoryPort;
-import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
 import com.joutio.progression.domain.query.BadgeCollection;
 import com.joutio.progression.domain.query.BadgeProgress;
 import com.joutio.progression.domain.query.DuelProgress;
 import com.joutio.progression.domain.query.GameReward;
 import com.joutio.progression.domain.query.GameXp;
-import com.joutio.progression.domain.query.PlayerTitles;
+import com.joutio.progression.domain.query.TitleUnlock;
 import com.joutio.progression.domain.query.PlayerUnlocks;
 import com.joutio.progression.domain.query.ProgressionQuery;
 import com.joutio.progression.domain.query.TopicProgress;
 import org.axonframework.queryhandling.QueryHandler;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
+
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
@@ -59,14 +61,6 @@ public class ProgressionQueryHandler {
     }
 
     @QueryHandler
-    public List<DuelProgress> handle(ProgressionQuery.GetProgressionsByIdsQuery query) {
-        Map<PlayerIdentifier, DuelProgress> known = duels.findAll(query.playerIds());
-        return query.playerIds().stream()
-                .map(playerId -> known.getOrDefault(playerId, DuelProgress.initial(playerId)))
-                .toList();
-    }
-
-    @QueryHandler
     public BadgeProgress handle(ProgressionQuery.GetBadgeProgressQuery query) {
         return badges.find(query.playerId()).orElseGet(() -> BadgeProgress.initial(query.playerId()));
     }
@@ -83,14 +77,15 @@ public class ProgressionQueryHandler {
         return gameRewards.find(query.playerId(), query.gameId()).orElse(null);
     }
 
-    /** Parties humaines décroissantes, puis XP décroissante, puis sujet. */
+    /** Veille : aucune valeur initiale, seuls les changements suivants sont poussés. */
     @QueryHandler
-    public List<TopicProgress> handle(ProgressionQuery.GetTopicProgressionsQuery query) {
-        return topics.findAll(query.playerId()).stream()
-                .sorted(Comparator.comparingInt(TopicProgress::games).reversed()
-                        .thenComparing(Comparator.comparing(TopicProgress::xp).reversed())
-                        .thenComparing(progress -> progress.topicId().value()))
-                .toList();
+    public @Nullable GameReward handle(ProgressionQuery.WatchGameRewardsQuery query) {
+        return null;
+    }
+
+    @QueryHandler
+    public SearchResponse<TopicProgress> handle(ProgressionQuery.SearchTopicProgressQuery query) {
+        return topics.search(query.playerId(), query.request());
     }
 
     @QueryHandler
@@ -98,18 +93,15 @@ public class ProgressionQueryHandler {
         return gameRewards.findGameXp(query.playerId(), query.gameIds());
     }
 
+    /** Veille : aucune valeur initiale, seuls les titres débloqués ensuite sont poussés. */
     @QueryHandler
-    public PlayerUnlocks handle(ProgressionQuery.GetUnlocksQuery query) {
-        return unlocks.findByPlayerId(query.playerId());
+    public @Nullable TitleUnlock handle(ProgressionQuery.WatchTitlesQuery query) {
+        return null;
     }
 
     @QueryHandler
-    public PlayerTitles handle(ProgressionQuery.GetTitlesQuery query) {
-        TopicXpTally topicXp = TopicXpTally.none();
-        for (TopicProgress progress : topics.findAll(query.playerId())) {
-            topicXp = topicXp.with(progress.topicId(), progress.xp());
-        }
-        return PlayerTitles.of(unlocks.findByPlayerId(query.playerId()).titles(), topicXp);
+    public SearchResponse<TitleUnlock> handle(ProgressionQuery.SearchTitlesQuery query) {
+        return unlocks.searchTitles(query.playerId(), query.request());
     }
 
     @QueryHandler

@@ -1,5 +1,7 @@
 package com.joutio.progression.domain.model;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -34,6 +36,20 @@ public enum MasteryTier {
     MasteryTier(String label, int xpThreshold) {
         this.label = label;
         this.xpThreshold = xpThreshold;
+    }
+
+    /**
+     * Les paliers qu'un duel fait atteindre dans le sujet, dans l'ordre : le Fer au premier duel du sujet, puis chaque
+     * palier franchi par l'XP gagnée.
+     *
+     * @param before  l'XP du sujet avant le duel
+     * @param after   l'XP du sujet après le duel
+     * @param firstDuel le premier duel du joueur dans le sujet
+     */
+    public static List<MasteryTier> reachedBy(Xp before, Xp after, boolean firstDuel) {
+        int from = firstDuel ? 0 : tierFor(before).ordinal() + 1;
+        int to = tierFor(after).ordinal();
+        return Arrays.asList(values()).subList(Math.min(from, to + 1), to + 1);
     }
 
     /** Libellé affiché du palier (« Argent »). */

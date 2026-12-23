@@ -1,22 +1,23 @@
 package com.joutio.progression.application.projection;
 
-import com.joutio.progression.domain.model.Xp;
-
+import com.joutio.progression.application.port.out.UnlockRepositoryPort;
 import com.joutio.progression.domain.event.TopicProgressEvent;
 import com.joutio.progression.domain.identifier.GameIdentifier;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.identifier.TopicIdentifier;
 import com.joutio.progression.domain.model.MasteryTier;
-import com.joutio.progression.domain.port.out.UnlockRepositoryPort;
+import com.joutio.progression.domain.query.ProgressionQuery;
 import com.joutio.progression.domain.query.TitleUnlock;
-import java.time.Instant;
+import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.util.function.Predicate;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.never;
-import static org.mockito.ArgumentMatchers.any;
 
 class UnlockProjectionTest {
 
@@ -25,17 +26,15 @@ class UnlockProjectionTest {
     private static final TopicIdentifier TOPIC = new TopicIdentifier("t1");
 
     private final UnlockRepositoryPort unlocks = mock(UnlockRepositoryPort.class);
-    private final UnlockProjection projection = new UnlockProjection(unlocks);
+    private final QueryUpdateEmitter emitter = mock(QueryUpdateEmitter.class);
+    private final UnlockProjection projection = new UnlockProjection(unlocks, emitter);
 
     @Test
-    void anyHumanDuel_unlocksIron_evenAtZeroXp() {
-        projection.on(awarded());
+    void aReachedTier_unlocksItsTitle_atItsDate() {
+        projection.on(new TopicProgressEvent.MasteryTierReachedEvent(PLAYER, TOPIC, new GameIdentifier("g1"), MasteryTier.FER, AT));
 
-        verify(unlocks).saveTitle(new TitleUnlock(PLAYER, TOPIC, MasteryTier.FER, AT));
-    }
-
-    private static TopicProgressEvent.TopicXpAwardedEvent awarded() {
-        return new TopicProgressEvent.TopicXpAwardedEvent(
-                PLAYER, TOPIC, new GameIdentifier("g1"), Xp.none(), Xp.none(), AT);
+        TitleUnlock unlock = new TitleUnlock(PLAYER, TOPIC, MasteryTier.FER, AT);
+        verify(unlocks).saveTitle(unlock);
+        verify(emitter).emit(eq(ProgressionQuery.WatchTitlesQuery.class), any(Predicate.class), eq(unlock));
     }
 }

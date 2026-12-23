@@ -1,7 +1,7 @@
 package com.joutio.progression.application.projection;
 
+import com.joutio.progression.application.port.out.BadgeProgressRepositoryPort;
 import com.joutio.progression.domain.event.BadgeProgressEvent;
-import com.joutio.progression.domain.port.out.BadgeProgressRepositoryPort;
 import com.joutio.progression.domain.query.BadgeProgress;
 import com.joutio.progression.domain.query.ProgressionQuery;
 import org.axonframework.config.ProcessingGroup;

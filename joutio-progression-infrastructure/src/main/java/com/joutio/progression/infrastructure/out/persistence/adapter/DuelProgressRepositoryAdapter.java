@@ -1,16 +1,17 @@
 package com.joutio.progression.infrastructure.out.persistence.adapter;
 
+import com.joutio.progression.application.port.out.DuelProgressRepositoryPort;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.model.EloRating;
 import com.joutio.progression.domain.model.GameScore;
 import com.joutio.progression.domain.model.WinStreak;
-import com.joutio.progression.domain.port.out.DuelProgressRepositoryPort;
 import com.joutio.progression.domain.query.DuelProgress;
 import com.joutio.progression.infrastructure.out.persistence.entity.DuelProgressJpaEntity;
 import com.joutio.progression.infrastructure.out.persistence.repository.DuelProgressJpaRepository;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

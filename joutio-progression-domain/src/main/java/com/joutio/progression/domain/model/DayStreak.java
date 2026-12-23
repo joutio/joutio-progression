@@ -26,6 +26,11 @@ public record DayStreak(int currentStreak, int longestStreak, @Nullable LocalDat
         return new DayStreak(streak, Math.max(longestStreak, streak), day);
     }
 
+    /** Ce jour n'est-il pas encore compté : un duel joué ce jour-là ouvre-t-il un jour de la série ? */
+    public boolean opens(LocalDate day) {
+        return !day.equals(lastActiveDay);
+    }
+
     /** La série encore vivante à {@code today} : zéro sans activité depuis avant-hier. */
     public int currentAt(LocalDate today) {
         if (lastActiveDay == null || lastActiveDay.isBefore(today.minusDays(1))) {

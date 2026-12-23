@@ -1,5 +1,10 @@
 package com.joutio.progression.infrastructure.out.persistence;
 
+import com.joutio.microservice.core.domain.model.search.FilterOperator;
+import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
+import com.joutio.microservice.core.infrastructure.in.api.request.PageRequest;
+import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
 import com.joutio.progression.domain.identifier.GameIdentifier;
 import com.joutio.progression.domain.identifier.PlayerIdentifier;
 import com.joutio.progression.domain.identifier.TopicIdentifier;
@@ -122,7 +127,7 @@ class ProgressionPersistenceTest {
         assertThat(badges.find(PLAYER)).contains(badge);
 
         GameReward reward = new GameReward(GAME, PLAYER, new Xp(150), new Xp(50), new EloRating(210), new EloChange(10),
-                true, List.of(Badge.FIRST_WIN), 0);
+                true, List.of(Badge.FIRST_WIN), List.of(MasteryTier.FER, MasteryTier.BRONZE), 3, 0);
         gameRewards.save(reward);
         assertThat(gameRewards.find(PLAYER, GAME)).contains(reward);
         assertThat(gameRewards.findGameXp(PLAYER, List.of(GAME))).hasSize(1);
@@ -144,6 +149,38 @@ class ProgressionPersistenceTest {
                 .containsExactly(new TitleUnlock(PLAYER, TOPIC, MasteryTier.FER, AT));
         assertThat(unlocks.findByPlayerId(PLAYER).badges())
                 .containsExactly(new BadgeUnlock(PLAYER, Badge.FIRST_WIN, AT, GAME));
+    }
+
+    @Test
+    void titles_areSearchedForThePlayer_mostRecentFirst_byTier() {
+        TopicIdentifier other = new TopicIdentifier("t2");
+        unlocks.saveTitle(new TitleUnlock(PLAYER, TOPIC, MasteryTier.FER, AT));
+        unlocks.saveTitle(new TitleUnlock(PLAYER, TOPIC, MasteryTier.BRONZE, AT.plusSeconds(60)));
+        unlocks.saveTitle(new TitleUnlock(PLAYER, other, MasteryTier.FER, AT.plusSeconds(120)));
+        unlocks.saveTitle(new TitleUnlock(new PlayerIdentifier("u2"), TOPIC, MasteryTier.FER, AT));
+
+        SearchResponse<TitleUnlock> all = unlocks.searchTitles(PLAYER, page(List.of()));
+        SearchResponse<TitleUnlock> iron = unlocks.searchTitles(PLAYER, page(List.of(
+                new FilterRequest("tier", FilterOperator.EQUALS, MasteryTier.FER.name(), null, null))));
+
+        assertThat(all.content()).extracting(TitleUnlock::unlockedAt)
+                .containsExactly(AT.plusSeconds(120), AT.plusSeconds(60), AT);
+        assertThat(iron.totalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void playedTopics_areSearchedForThePlayer_mostPlayedFirst() {
+        TopicProgress few = new TopicProgress(PLAYER, new TopicIdentifier("t2"), new Xp(900), 2, 1);
+        TopicProgress many = new TopicProgress(PLAYER, TOPIC, new Xp(300), 5, 4);
+        topics.save(few);
+        topics.save(many);
+        topics.save(new TopicProgress(new PlayerIdentifier("u2"), TOPIC, new Xp(10), 9, 8));
+
+        assertThat(topics.search(PLAYER, page(List.of())).content()).containsExactly(many, few);
+    }
+
+    private static SearchRequest page(List<FilterRequest> filters) {
+        return SearchRequest.of(filters, List.of(), new PageRequest(0, 20));
     }
 
     @Test
