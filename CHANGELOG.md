@@ -1,3 +1,16 @@
+## [0.4.0](https://github.com/joutio/joutio-progression/compare/v0.3.4...v0.4.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* domain contracts reshaped for the BFF screens; schema reset (V1 only).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SY4koa9iWd37JKs7uutTNQ
+
+### Features
+
+* judge rewards, titles and the locker in the service and serve progression reads ([14738b4](https://github.com/joutio/joutio-progression/commit/14738b42c846669d64d6bf3e972b54c13c1d3509))
+
 ## [0.3.4](https://github.com/joutio/joutio-progression/compare/v0.3.3...v0.3.4) (2026-12-15)
 
 ### Bug Fixes
