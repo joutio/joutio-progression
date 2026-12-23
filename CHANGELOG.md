@@ -1,3 +1,9 @@
+## [0.4.1](https://github.com/joutio/joutio-progression/compare/v0.4.0...v0.4.1) (2026-12-23)
+
+### Bug Fixes
+
+* **deps:** pin the final domain releases ([4463d77](https://github.com/joutio/joutio-progression/commit/4463d779f8d0b619fb48a0f710f9689e1ff0e660))
+
 ## [0.4.0](https://github.com/joutio/joutio-progression/compare/v0.3.4...v0.4.0) (2026-12-23)
 
 ### ⚠ BREAKING CHANGES
